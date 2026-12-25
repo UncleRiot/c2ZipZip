@@ -1,0 +1,113 @@
+<Window x:Class="C2ZipZip.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:C2ZipZip"
+        Title="{local:Loc AppName}" Icon="Resources/App.ico" Style="{StaticResource AppWindow}"
+        Width="1280" Height="760" MinWidth="900" MinHeight="560" WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <!-- ANCHOR NAVIGATION_BAR -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource NavBgBrush}" Height="61">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="AppMenuButton" Style="{StaticResource FlatButton}" Margin="6,0,30,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Click="OnAppMenu">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="{StaticResource IconAppMenu}" Width="32" Height="32" />
+                        <Path Data="M7,0 L7,7 0,7 Z" Fill="{DynamicResource NavTextBrush}" VerticalAlignment="Bottom" />
+                    </StackPanel>
+                </Button>
+                <RadioButton x:Name="MonitorTab" Style="{StaticResource NavTab}" Tag="{StaticResource IconNavMonitor}" Content="{local:Loc JobMonitor}" IsChecked="True" Checked="OnTabChanged" />
+                <RadioButton x:Name="StorageTab" Style="{StaticResource NavTab}" Tag="{StaticResource IconNavStorage}" Content="{local:Loc Storage}" Checked="OnTabChanged" />
+            </StackPanel>
+        </Border>
+
+        <!-- ANCHOR APP_MENU: two columns, main entries left, their commands right. -->
+        <Popup x:Name="AppMenu" PlacementTarget="{Binding ElementName=AppMenuButton}" Placement="Bottom" StaysOpen="False">
+            <Border Background="{DynamicResource PopupBgBrush}" BorderBrush="{DynamicResource RibbonLineBrush}" BorderThickness="1">
+                <Grid Width="620" MinHeight="260">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="300" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <DockPanel Margin="3" LastChildFill="False">
+                        <StackPanel x:Name="MenuGroups" DockPanel.Dock="Top" />
+                        <Button x:Name="CloseEntry" DockPanel.Dock="Bottom" Style="{StaticResource FlatButton}" Tag="IconClose" Click="OnClose" />
+                    </DockPanel>
+                    <Border Grid.Column="1" BorderBrush="{DynamicResource RibbonLineBrush}" BorderThickness="1,0,0,0">
+                        <StackPanel x:Name="MenuCommands" Margin="3" />
+                    </Border>
+                </Grid>
+            </Border>
+        </Popup>
+
+        <!-- ANCHOR RIBBON -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource RibbonBgBrush}" BorderBrush="{DynamicResource SplitterBrush}" BorderThickness="0,0,0,3" Height="102">
+            <StackPanel x:Name="Ribbon" Orientation="Horizontal" />
+        </Border>
+
+        <Grid>
+            <!-- ANCHOR JOB_MONITOR_VIEW: jobs above, job history below. -->
+            <Grid x:Name="MonitorView">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="3*" MinHeight="90" /><RowDefinition Height="Auto" /><RowDefinition Height="2*" MinHeight="90" />
+                </Grid.RowDefinitions>
+                <DockPanel>
+                    <TextBlock x:Name="JobsTitle" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" />
+                    <Grid>
+                        <DataGrid x:Name="Jobs" Style="{StaticResource Table}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{local:Loc ColumnName}" Width="185" SortDirection="Ascending" />
+                                <DataGridTextColumn Header="{local:Loc ColumnStorage}" Width="140" />
+                                <DataGridTextColumn Header="{local:Loc ColumnJobType}" Width="100" />
+                                <DataGridTextColumn Header="{local:Loc ColumnState}" Width="95" />
+                                <DataGridTextColumn Header="{local:Loc ColumnJobStatus}" Width="205" />
+                                <DataGridTextColumn Header="{local:Loc ColumnByteCount}" Width="95" />
+                                <DataGridTextColumn Header="{local:Loc ColumnStartTime}" Width="170" />
+                                <DataGridTextColumn Header="{local:Loc ColumnSchedule}" Width="140" />
+                                <DataGridTextColumn Header="{local:Loc ColumnSelections}" Width="140" />
+                                <DataGridTextColumn Header="{local:Loc ColumnRetention}" Width="160" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Style="{StaticResource EmptyHint}" Text="{local:Loc NoJobs}" />
+                    </Grid>
+                </DockPanel>
+                <GridSplitter Grid.Row="1" Style="{StaticResource HorizontalSplitter}" />
+                <DockPanel Grid.Row="2">
+                    <TextBlock x:Name="HistoriesTitle" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" />
+                    <Grid>
+                        <DataGrid x:Name="Histories" Style="{StaticResource Table}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{local:Loc ColumnName}" Width="160" />
+                                <DataGridTextColumn Header="{local:Loc ColumnStorage}" Width="95" />
+                                <DataGridTextColumn Header="{local:Loc ColumnJobType}" Width="100" />
+                                <DataGridTextColumn Header="{local:Loc ColumnJobStatus}" Width="120" />
+                                <DataGridTextColumn Header="{local:Loc ColumnPercent}" Width="105" />
+                                <DataGridTextColumn Header="{local:Loc ColumnStartTime}" Width="95" />
+                                <DataGridTextColumn Header="{local:Loc ColumnEndTime}" Width="95" SortDirection="Descending" />
+                                <DataGridTextColumn Header="{local:Loc ColumnElapsedTime}" Width="80" />
+                                <DataGridTextColumn Header="{local:Loc ColumnByteCount}" Width="80" />
+                                <DataGridTextColumn Header="{local:Loc ColumnJobRate}" Width="100" />
+                                <DataGridTextColumn Header="{local:Loc ColumnSelections}" Width="140" />
+                                <DataGridTextColumn Header="{local:Loc ColumnBackupMethod}" Width="145" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Style="{StaticResource EmptyHint}" Text="{local:Loc NoHistory}" />
+                    </Grid>
+                </DockPanel>
+            </Grid>
+
+            <!-- ANCHOR STORAGE_VIEW -->
+            <DockPanel x:Name="StorageView" Visibility="Collapsed">
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Text="{local:Loc AllStorage}" />
+                <Grid>
+                    <DataGrid x:Name="Storages" Style="{StaticResource Table}" RowHeight="36">
+                        <DataGrid.Columns>
+                                <DataGridTextColumn Header="{local:Loc ColumnName}" Width="325" SortDirection="Ascending" />
+                                <DataGridTextColumn Header="{local:Loc ColumnState}" Width="140" />
+                                <DataGridTextColumn Header="{local:Loc ColumnStorageType}" Width="110" />
+                                <DataGridTextColumn Header="{local:Loc ColumnCapacity}" Width="250" />
+                                <DataGridTextColumn Header="{local:Loc ColumnActiveJob}" Width="140" />
+                                <DataGridTextColumn Header="{local:Loc ColumnAverageRate}" Width="120" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Style="{StaticResource EmptyHint}" Text="{local:Loc NoStorage}" />
+                </Grid>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

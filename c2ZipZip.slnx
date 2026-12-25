@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="c2ZipZip.csproj" />
+  <Project Path="Core/c2ZipZip.Core.csproj" />
+  <Project Path="Tests/c2ZipZip.Checks.csproj" />
+</Solution>

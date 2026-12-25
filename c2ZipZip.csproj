@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>C2ZipZip</RootNamespace>
+    <AssemblyName>c2ZipZip</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Resources\App.ico</ApplicationIcon>
+    <!-- The app project owns only the files listed below; Core and Tests compile separately. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <ApplicationDefinition Include="App.xaml" />
+    <Page Include="*.xaml" Exclude="App.xaml" />
+    <Page Include="Themes\*.xaml" />
+    <ProjectReference Include="Core\c2ZipZip.Core.csproj" />
+    <Content Include="Core\Languages\*.json" Link="languages\%(Filename)%(Extension)" TargetPath="languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Resource Include="Resources\App.ico" />
+  </ItemGroup>
+</Project>
