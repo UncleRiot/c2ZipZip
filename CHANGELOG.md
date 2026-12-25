@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.32 (2026-12-25)
+- Über-Fenster wie bei c2flux: Bild, Copyright, Links zu GitHub und Hilfe, Unterstützen-Knopf.
+
+## 0.4.31 (2026-12-25)
+- Nach dem Import einer Sicherung überschreibt der Neustart den importierten Upload-Stand nicht mehr; der Export schreibt ihn vorher aktuell.
+
 ## 0.4.30 (2026-12-25)
 - Die Einstellungssicherung enthält jetzt auch den Upload-Stand.
 

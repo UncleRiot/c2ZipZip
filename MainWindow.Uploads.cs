@@ -72,6 +72,7 @@ public partial class MainWindow
 
     private void SaveUploads()
     {
+        if (ColumnLayout.Frozen) return; // after an import the file on disk counts
         try { _uploadStore.Save(_uploads); _uploadsSaved = DateTime.Now; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Ui.Warn(this, L.Text("SaveFailed", ex.Message)); }
     }

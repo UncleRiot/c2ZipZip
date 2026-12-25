@@ -59,6 +59,7 @@ public partial class MainWindow
         {
             SaveData();
             _store.Save(_settings);
+            SaveUploads();
             SettingsArchive.Export(dialog.FileName, _folders);
             Ui.Warn(this, L.Text("ExportDone", dialog.FileName));
         }

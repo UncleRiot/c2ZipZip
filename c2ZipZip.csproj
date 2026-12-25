@@ -22,5 +22,7 @@
     <Content Include="Core\Languages\*.json" Link="languages\%(Filename)%(Extension)" TargetPath="languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="Resources\App.ico" />
     <Resource Include="Resources\AppIcon.png" />
+    <Resource Include="Resources\Molotov.jpg" />
+    <Resource Include="Resources\ko-fi.png" />
   </ItemGroup>
 </Project>
