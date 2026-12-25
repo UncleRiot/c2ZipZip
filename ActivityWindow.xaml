@@ -1,0 +1,56 @@
+<Window x:Class="C2ZipZip.ActivityWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:C2ZipZip"
+        Title="{local:Loc JobActivity}" Style="{StaticResource AppWindow}" Width="760" Height="640" MinWidth="560" MinHeight="420"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="12">
+        <Button DockPanel.Dock="Bottom" Style="{StaticResource DialogButton}" HorizontalAlignment="Right" Margin="0,12,0,0" Content="{local:Loc Close}" IsCancel="True" Click="OnClose" />
+        <TabControl>
+            <TabItem Header="{local:Loc JobActivity}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Margin="0,0,0,8">
+                        <DockPanel>
+                            <Button x:Name="CancelButton" DockPanel.Dock="Right" Style="{StaticResource DialogButton}" Content="{local:Loc CancelJob}" Click="OnCancelJob" />
+                            <TextBlock x:Name="Header" FontSize="18" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <StackPanel x:Name="Details" />
+                            <TextBlock Text="{local:Loc Statistics}" FontSize="15" Margin="6,14,0,6" />
+                            <TextBlock x:Name="PercentText" HorizontalAlignment="Center" FontSize="15" Margin="0,0,0,2" />
+                            <ProgressBar x:Name="Progress" Height="10" Maximum="100" Margin="6,0,6,8" Foreground="#3FAE5A" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <StackPanel x:Name="Counts" />
+                                <StackPanel x:Name="Times" Grid.Column="1" />
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="{local:Loc JobHistoryTab}">
+                <DataGrid x:Name="Runs" local:ColumnLayout.Key="Runs" Style="{StaticResource Table}" RowStyle="{StaticResource StatusTableRow}" MouseDoubleClick="OnRunDoubleClick">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="{local:Loc ColumnStartTime}" local:ColumnLayout.Id="ColumnStartTime" Width="130" Binding="{Binding StartText}" />
+                        <DataGridTextColumn Header="{local:Loc ColumnJobType}" local:ColumnLayout.Id="ColumnJobType" Width="110" Binding="{Binding JobType}" />
+                        <DataGridTemplateColumn Header="{local:Loc ColumnJobStatus}" local:ColumnLayout.Id="ColumnJobStatus" Width="130" SortMemberPath="Status">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{Binding StatusIcon}" Width="16" Height="16" Margin="0,0,5,0" />
+                                        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="{local:Loc ColumnElapsedTime}" local:ColumnLayout.Id="ColumnElapsedTime" Width="90" Binding="{Binding Elapsed}" />
+                        <DataGridTextColumn Header="{local:Loc ColumnByteCount}" local:ColumnLayout.Id="ColumnByteCount" Width="100" Binding="{Binding Bytes}" />
+                        <DataGridTextColumn Header="{local:Loc ColumnJobRate}" local:ColumnLayout.Id="ColumnJobRate" Width="110" Binding="{Binding Rate}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

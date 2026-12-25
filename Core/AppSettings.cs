@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace C2ZipZip.Core;
 
 public sealed class AppSettings
@@ -8,36 +6,34 @@ public sealed class AppSettings
     public const string Light = "light";
     public string Language { get; set; } = L.Automatic;
     public string Design { get; set; } = Dark;
+    public string NameScheme { get; set; } = BackupEngine.DefaultScheme;
+    /// <summary>Stands for path characters in the name of a job folder.</summary>
+    public string FolderSeparator { get; set; } = BackupEngine.DefaultSeparator;
+    /// <summary>Column order, width and visibility per table.</summary>
+    public Dictionary<string, List<ColumnState>> Tables { get; set; } = [];
+    /// <summary>Size and position of windows that remember them.</summary>
+    public Dictionary<string, WindowBounds> Windows { get; set; } = [];
+    /// <summary>Show the upload status that rcloneWinLE sends.</summary>
+    public bool ConnectRclone { get; set; }
+    /// <summary>A job is shown red when its last backup is older than this; 0 switches it off.</summary>
+    public int OverdueDays { get; set; } = 7;
 }
 
-// ANCHOR SETTINGS_STORE: portable settings next to the application; writes are atomic.
-public sealed class SettingsStore(string? root = null)
+public sealed class WindowBounds
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-    public string File { get; } = Path.Combine(root ?? AppContext.BaseDirectory, "Settings", "settings.json");
-
-    /// <summary>Returns defaults if there is no file. A damaged file is kept aside, never overwritten.</summary>
-    public AppSettings Load(out string? damagedCopy)
-    {
-        damagedCopy = null;
-        if (!System.IO.File.Exists(File)) return new AppSettings();
-        try
-        {
-            return JsonSerializer.Deserialize<AppSettings>(System.IO.File.ReadAllBytes(File), Options) ?? new AppSettings();
-        }
-        catch (JsonException)
-        {
-            damagedCopy = $"{File}.damaged-{DateTime.Now:yyyyMMdd-HHmmss}";
-            System.IO.File.Copy(File, damagedCopy, overwrite: true);
-            return new AppSettings();
-        }
-    }
-
-    public void Save(AppSettings settings)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(File)!);
-        string temporary = File + ".tmp";
-        System.IO.File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(settings, Options));
-        System.IO.File.Move(temporary, File, overwrite: true);
-    }
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public bool Maximized { get; set; }
 }
+
+public sealed class ColumnState
+{
+    public string Id { get; set; } = "";
+    public int Index { get; set; }
+    public bool Visible { get; set; } = true;
+    public double? Width { get; set; }
+}
+
+public sealed class SettingsStore(string? folder = null) : JsonStore<AppSettings>("settings.json", folder);

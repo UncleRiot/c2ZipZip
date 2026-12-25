@@ -49,7 +49,7 @@ public static class L
         string file = Path.Combine(AppContext.BaseDirectory, "languages", code + ".json");
         try
         {
-            if (File.Exists(file) && JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(file)) is { } external)
+            if (File.Exists(file) && JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file)) is { } external)
                 foreach (var pair in external) if (!string.IsNullOrEmpty(pair.Value)) result[pair.Key] = pair.Value;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }

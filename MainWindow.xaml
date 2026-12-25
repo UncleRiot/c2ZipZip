@@ -10,7 +10,7 @@
             <StackPanel Orientation="Horizontal">
                 <Button x:Name="AppMenuButton" Style="{StaticResource FlatButton}" Margin="6,0,30,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Click="OnAppMenu">
                     <StackPanel Orientation="Horizontal">
-                        <Image Source="{StaticResource IconAppMenu}" Width="32" Height="32" />
+                        <Image Source="Resources/AppIcon.png" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" />
                         <Path Data="M7,0 L7,7 0,7 Z" Fill="{DynamicResource NavTextBrush}" VerticalAlignment="Bottom" />
                     </StackPanel>
                 </Button>
@@ -20,7 +20,7 @@
         </Border>
 
         <!-- ANCHOR APP_MENU: two columns, main entries left, their commands right. -->
-        <Popup x:Name="AppMenu" PlacementTarget="{Binding ElementName=AppMenuButton}" Placement="Bottom" StaysOpen="False">
+        <Popup x:Name="AppMenu" Closed="OnAppMenuClosed" PlacementTarget="{Binding ElementName=AppMenuButton}" Placement="Bottom" StaysOpen="False">
             <Border Background="{DynamicResource PopupBgBrush}" BorderBrush="{DynamicResource RibbonLineBrush}" BorderThickness="1">
                 <Grid Width="620" MinHeight="260">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="300" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -36,7 +36,7 @@
         </Popup>
 
         <!-- ANCHOR RIBBON -->
-        <Border DockPanel.Dock="Top" Background="{DynamicResource RibbonBgBrush}" BorderBrush="{DynamicResource SplitterBrush}" BorderThickness="0,0,0,3" Height="102">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource RibbonBgBrush}" BorderBrush="{DynamicResource SplitterBrush}" BorderThickness="0,0,0,3" Height="84">
             <StackPanel x:Name="Ribbon" Orientation="Horizontal" />
         </Border>
 
@@ -49,65 +49,170 @@
                 <DockPanel>
                     <TextBlock x:Name="JobsTitle" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" />
                     <Grid>
-                        <DataGrid x:Name="Jobs" Style="{StaticResource Table}">
+                        <DataGrid x:Name="Jobs" local:ColumnLayout.Key="Jobs" Style="{StaticResource Table}" RowStyle="{StaticResource JobTableRow}" SelectionChanged="OnRowSelected" MouseDoubleClick="OnJobDoubleClick" PreviewKeyDown="OnJobsKey">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="{local:Loc ColumnName}" Width="185" SortDirection="Ascending" />
-                                <DataGridTextColumn Header="{local:Loc ColumnStorage}" Width="140" />
-                                <DataGridTextColumn Header="{local:Loc ColumnJobType}" Width="100" />
-                                <DataGridTextColumn Header="{local:Loc ColumnState}" Width="95" />
-                                <DataGridTextColumn Header="{local:Loc ColumnJobStatus}" Width="205" />
-                                <DataGridTextColumn Header="{local:Loc ColumnByteCount}" Width="95" />
-                                <DataGridTextColumn Header="{local:Loc ColumnStartTime}" Width="170" />
-                                <DataGridTextColumn Header="{local:Loc ColumnSchedule}" Width="140" />
-                                <DataGridTextColumn Header="{local:Loc ColumnSelections}" Width="140" />
-                                <DataGridTextColumn Header="{local:Loc ColumnRetention}" Width="160" />
+                                <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="250">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="{Binding Indent}">
+                                                <Button Style="{StaticResource FlatButton}" Padding="0" Width="16" VerticalContentAlignment="Center" Content="{Binding Expander}" Visibility="{Binding ExpanderVisibility}" Click="OnExpand" />
+                                                <Image Source="{Binding Icon}" Width="16" Height="16" Margin="2,0,5,0" />
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="{local:Loc ColumnStorage}" local:ColumnLayout.Id="ColumnStorage" Width="161" SortMemberPath="Storage">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="{Binding StorageIcon}" Width="16" Height="16" Margin="0,0,5,0" />
+                                                <TextBlock Text="{Binding Storage}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{local:Loc ColumnJobType}" local:ColumnLayout.Id="ColumnJobType" Width="140" Binding="{Binding JobType}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnState}" local:ColumnLayout.Id="ColumnState" Width="95" Binding="{Binding State}" />
+                                <DataGridTemplateColumn Header="{local:Loc ColumnJobStatus}" local:ColumnLayout.Id="ColumnJobStatus" Width="205" SortMemberPath="Status">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="{Binding StatusIcon}" Width="16" Height="16" Margin="0,0,5,0" />
+                                                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{local:Loc ColumnLastBackup}" local:ColumnLayout.Id="ColumnLastBackup" Width="160" Binding="{Binding LastBackup}" SortMemberPath="LastBackupTime" />
+                                <DataGridTextColumn Header="{local:Loc ColumnByteCount}" local:ColumnLayout.Id="ColumnByteCount" Width="95" Binding="{Binding Bytes}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnStartTime}" local:ColumnLayout.Id="ColumnStartTime" Width="170" Binding="{Binding Started}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnSchedule}" local:ColumnLayout.Id="ColumnSchedule" Width="140" Binding="{Binding Schedule}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnSelections}" local:ColumnLayout.Id="ColumnSelections" Width="140" Binding="{Binding Selections}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnRetention}" local:ColumnLayout.Id="ColumnRetention" Width="160" Binding="{Binding Retention}" />
                             </DataGrid.Columns>
                         </DataGrid>
-                        <TextBlock Style="{StaticResource EmptyHint}" Text="{local:Loc NoJobs}" />
+                        <TextBlock x:Name="NoJobsHint" Style="{StaticResource EmptyHint}" Text="{local:Loc NoJobs}" />
                     </Grid>
                 </DockPanel>
                 <GridSplitter Grid.Row="1" Style="{StaticResource HorizontalSplitter}" />
                 <DockPanel Grid.Row="2">
                     <TextBlock x:Name="HistoriesTitle" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" />
                     <Grid>
-                        <DataGrid x:Name="Histories" Style="{StaticResource Table}">
+                        <DataGrid x:Name="Histories" local:ColumnLayout.Key="Histories" Style="{StaticResource Table}" RowStyle="{StaticResource StatusTableRow}" SelectionChanged="OnHistorySelected" MouseDoubleClick="OnHistoryDoubleClick" PreviewKeyDown="OnHistoriesKey">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="{local:Loc ColumnName}" Width="160" />
-                                <DataGridTextColumn Header="{local:Loc ColumnStorage}" Width="95" />
-                                <DataGridTextColumn Header="{local:Loc ColumnJobType}" Width="100" />
-                                <DataGridTextColumn Header="{local:Loc ColumnJobStatus}" Width="120" />
-                                <DataGridTextColumn Header="{local:Loc ColumnPercent}" Width="105" />
-                                <DataGridTextColumn Header="{local:Loc ColumnStartTime}" Width="95" />
-                                <DataGridTextColumn Header="{local:Loc ColumnEndTime}" Width="95" SortDirection="Descending" />
-                                <DataGridTextColumn Header="{local:Loc ColumnElapsedTime}" Width="80" />
-                                <DataGridTextColumn Header="{local:Loc ColumnByteCount}" Width="80" />
-                                <DataGridTextColumn Header="{local:Loc ColumnJobRate}" Width="100" />
-                                <DataGridTextColumn Header="{local:Loc ColumnSelections}" Width="140" />
-                                <DataGridTextColumn Header="{local:Loc ColumnBackupMethod}" Width="145" />
+                                <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="180" SortMemberPath="Name">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,5,0" />
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="{local:Loc ColumnStorage}" local:ColumnLayout.Id="ColumnStorage" Width="116" SortMemberPath="Storage">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="{Binding StorageIcon}" Width="16" Height="16" Margin="0,0,5,0" />
+                                                <TextBlock Text="{Binding Storage}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{local:Loc ColumnJobType}" local:ColumnLayout.Id="ColumnJobType" Width="140" Binding="{Binding JobType}" />
+                                <DataGridTemplateColumn Header="{local:Loc ColumnJobStatus}" local:ColumnLayout.Id="ColumnJobStatus" Width="120" SortMemberPath="Status">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="{Binding StatusIcon}" Width="16" Height="16" Margin="0,0,5,0" />
+                                                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{local:Loc ColumnPercent}" local:ColumnLayout.Id="ColumnPercent" Width="135" Binding="{Binding Percent}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnStartTime}" local:ColumnLayout.Id="ColumnStartTime" Width="130" Binding="{Binding StartText}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnEndTime}" local:ColumnLayout.Id="ColumnEndTime" Width="130" SortDirection="Descending" SortMemberPath="Sort" Binding="{Binding EndText}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnElapsedTime}" local:ColumnLayout.Id="ColumnElapsedTime" Width="105" Binding="{Binding Elapsed}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnByteCount}" local:ColumnLayout.Id="ColumnByteCount" Width="95" Binding="{Binding Bytes}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnJobRate}" local:ColumnLayout.Id="ColumnJobRate" Width="100" Binding="{Binding Rate}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnSelections}" local:ColumnLayout.Id="ColumnSelections" Width="140" Binding="{Binding Selections}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnBackupMethod}" local:ColumnLayout.Id="ColumnBackupMethod" Width="145" Binding="{Binding Method}" />
                             </DataGrid.Columns>
                         </DataGrid>
-                        <TextBlock Style="{StaticResource EmptyHint}" Text="{local:Loc NoHistory}" />
+                        <TextBlock x:Name="NoHistoryHint" Style="{StaticResource EmptyHint}" Text="{local:Loc NoHistory}" />
                     </Grid>
                 </DockPanel>
             </Grid>
 
             <!-- ANCHOR STORAGE_VIEW -->
-            <DockPanel x:Name="StorageView" Visibility="Collapsed">
+            <Grid x:Name="StorageView" Visibility="Collapsed">
+            <DockPanel x:Name="AllStorageView">
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Text="{local:Loc AllStorage}" />
                 <Grid>
-                    <DataGrid x:Name="Storages" Style="{StaticResource Table}" RowHeight="36">
+                    <DataGrid x:Name="Storages" local:ColumnLayout.Key="Storages" Style="{StaticResource Table}" RowHeight="36" SelectionChanged="OnRowSelected" MouseDoubleClick="OnStorageDoubleClick" PreviewKeyDown="OnStoragesKey">
                         <DataGrid.Columns>
-                                <DataGridTextColumn Header="{local:Loc ColumnName}" Width="325" SortDirection="Ascending" />
-                                <DataGridTextColumn Header="{local:Loc ColumnState}" Width="140" />
-                                <DataGridTextColumn Header="{local:Loc ColumnStorageType}" Width="110" />
-                                <DataGridTextColumn Header="{local:Loc ColumnCapacity}" Width="250" />
-                                <DataGridTextColumn Header="{local:Loc ColumnActiveJob}" Width="140" />
-                                <DataGridTextColumn Header="{local:Loc ColumnAverageRate}" Width="120" />
+                            <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="325">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Background="Transparent" ToolTip="{Binding SyncText}">
+                                            <Image Source="{Binding Icon}" Width="28" Height="28" Margin="8,0,10,0" />
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{local:Loc ColumnState}" local:ColumnLayout.Id="ColumnState" Width="140" Binding="{Binding State}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnStorageType}" local:ColumnLayout.Id="ColumnStorageType" Width="110" Binding="{Binding Type}" />
+                            <DataGridTemplateColumn Header="{local:Loc ColumnCapacity}" local:ColumnLayout.Id="ColumnCapacity" Width="250">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Width="236" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding Capacity}" HorizontalAlignment="Center" />
+                                            <ProgressBar Value="{Binding Used, Mode=OneWay}" Maximum="1" Height="8" Foreground="#3FAE5A" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{local:Loc ColumnActiveJob}" local:ColumnLayout.Id="ColumnActiveJob" Width="140" Binding="{Binding ActiveJob}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnAverageRate}" local:ColumnLayout.Id="ColumnAverageRate" Width="120" Binding="{Binding AverageRate}" />
                         </DataGrid.Columns>
                     </DataGrid>
-                    <TextBlock Style="{StaticResource EmptyHint}" Text="{local:Loc NoStorage}" />
+                    <TextBlock x:Name="NoStorageHint" Style="{StaticResource EmptyHint}" Text="{local:Loc NoStorage}" />
                 </Grid>
             </DockPanel>
+            <!-- ANCHOR BACKUP_SETS_VIEW: the sets of one storage. -->
+            <DockPanel x:Name="SetsView" Visibility="Collapsed">
+                <Grid DockPanel.Dock="Top">
+                    <TextBlock x:Name="SetsTitle" Style="{StaticResource SectionTitle}" />
+                    <Button Style="{StaticResource DialogButton}" Margin="8,2,0,2" HorizontalAlignment="Left" Content="{local:Loc BackToStorage}" Click="OnBackToStorages" />
+                </Grid>
+                <Grid>
+                    <DataGrid x:Name="Sets" local:ColumnLayout.Key="BackupSets" Style="{StaticResource Table}" RowStyle="{StaticResource SetTableRow}" SelectionMode="Extended" SelectionChanged="OnSetSelected" MouseDoubleClick="OnSetDoubleClick" PreviewKeyDown="OnSetsKey">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{local:Loc ColumnJob}" local:ColumnLayout.Id="ColumnJob" Width="260" Binding="{Binding Job}" />
+                            <DataGridTextColumn Header="{local:Loc ColumnDate}" local:ColumnLayout.Id="ColumnDate" Width="160" Binding="{Binding StartText}" SortMemberPath="Started" />
+                            <DataGridTextColumn Header="{local:Loc ColumnSize}" local:ColumnLayout.Id="ColumnSize" Width="110" Binding="{Binding Size}" SortMemberPath="Bytes" />
+                            <DataGridTextColumn Header="{local:Loc ColumnExpiry}" local:ColumnLayout.Id="ColumnExpiry" Width="160" Binding="{Binding ExpiryText}" SortMemberPath="Expires" />
+                            <DataGridTemplateColumn Header="{local:Loc ColumnBackupMethod}" local:ColumnLayout.Id="ColumnBackupMethod" Width="220" SortMemberPath="Method">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,5,0" />
+                                            <TextBlock Text="{Binding Method}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="{local:Loc ColumnFactor}" local:ColumnLayout.Id="ColumnFactor" Width="80" Binding="{Binding FactorText}" SortMemberPath="Factor" local:ColumnLayout.Hint="{local:Loc HintFactor}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock x:Name="NoSetsHint" Style="{StaticResource EmptyHint}" Text="{local:Loc NoSets}" />
+                </Grid>
+            </DockPanel>
+            </Grid>
         </Grid>
     </DockPanel>
 </Window>

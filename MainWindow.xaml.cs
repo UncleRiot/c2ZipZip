@@ -1,4 +1,3 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -16,36 +15,63 @@ public partial class MainWindow : Window
     private readonly RibbonGroup[] _historyGroups;
     private readonly RibbonGroup[] _storageGroups;
 
-    public MainWindow(SettingsStore store, AppSettings settings)
+    private readonly DataStore _dataStore;
+    private readonly BackupData _data;
+
+    private readonly JobRunner _runner;
+
+    private readonly AppFolders _folders;
+
+    public MainWindow(SettingsStore store, AppSettings settings, AppFolders folders, DataStore dataStore, BackupData data, JobRunner runner)
     {
         _store = store;
         _settings = settings;
+        _dataStore = dataStore;
+        _data = data;
+        _runner = runner;
+        _folders = folders;
         InitializeComponent();
 
         _jobGroups =
         [
-            new("GroupBackups", [new("CommandNewJob", "IconNewJob")]),
-            new("GroupJobs", [new("CommandEdit", "IconEdit"), new("CommandDelete", "IconDelete"),
-                new("CommandRunNow", "IconRun"), new("CommandCancel", "IconStop")]),
+            new("GroupBackups", [new("CommandNewJob", "IconNewJob", NewJob)]),
+            new("GroupJobs", [new("CommandEdit", "IconEdit", EditJob, () => CanChange),
+                new("CommandCopy", "IconCopy", CopyJob, () => SelectedJob is not null),
+                new("CommandDelete", "IconDelete", DeleteJob, () => CanChange),
+                new("CommandRunNow", "IconRun", RunJob, () => CanRun), new("CommandCancel", "IconStop", CancelRun, () => CanCancel)]),
         ];
-        _historyGroups = [new("GroupHistory", [new("CommandViewLog", "IconLog"), new("CommandDelete", "IconDelete")])];
-        _storageGroups = [new("GroupConfigure", [new("CommandAddStorage", "IconAddStorage"),
-            new("CommandEdit", "IconEdit"), new("CommandRemove", "IconDelete")])];
+        _historyGroups = [new("GroupHistory", [new("CommandViewLog", "IconLog", ViewLog, () => HasFinishedHistory),
+            new("CommandDelete", "IconDelete", DeleteHistory, () => HasFinishedHistory)])];
+        // Same grouping as in the job monitor, so the icons keep their place when switching.
+        _storageGroups =
+        [
+            new("GroupConfigure", [new("CommandAddStorage", "IconAddStorage", AddStorage)]),
+            new("GroupStorage", [new("CommandEdit", "IconEdit", EditSelectedStorage, () => _openStorage is null && SelectedStorage is not null),
+                new("CommandRemove", "IconDelete", RemoveStorage, () => _openStorage is null && SelectedStorage is not null),
+                new("CommandInventory", "IconDrive", InventoryStorage, () => _openStorage is null && SelectedStorage is not null && !_runner.IsBusy)]),
+            new("GroupSets", [new("CommandExpire", "IconExpire", Expire, () => CanExpire),
+                new("CommandContents", "IconLog", ShowContents, () => CanShowContents)]),
+        ];
 
         Jobs.ContextMenu = BuildContextMenu(_jobGroups);
         Histories.ContextMenu = BuildContextMenu(_historyGroups);
-        Storages.ContextMenu = BuildContextMenu(_storageGroups);
+        Storages.ContextMenu = BuildContextMenu(_storageGroups.Take(2));
+        Sets.ContextMenu = BuildContextMenu(_storageGroups.Skip(2));
 
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
-        L.LanguageChanged += (_, _) => UpdateTexts();
+        L.LanguageChanged += (_, _) => { UpdateTexts(); ShowJobs(); ShowHistory(); ShowStorages(); ShowSets(); };
         UpdateTexts();
         ShowTab();
+        InitializeUploads(AppFolders.Resolve(folders.Settings));
+        InitializeRuns();
+        LogWindow.FindJob = JobForLog;
+        ShowJobs();
+        ShowStorages();
     }
 
     private void UpdateTexts()
     {
-        JobsTitle.Text = L.Text("JobsTitle", Jobs.Items.Count);
-        HistoriesTitle.Text = L.Text("HistoriesTitle", Histories.Items.Count);
+        JobsTitle.Text = Ui.JobsTitle(_data.Jobs.Count);
         SetEntry(CloseEntry, "MenuClose");
         BuildAppMenu();
     }
@@ -58,6 +84,7 @@ public partial class MainWindow : Window
     private void ShowTab()
     {
         bool storage = StorageTab.IsChecked == true;
+        if (storage) ShowStorages();
         MonitorView.Visibility = storage ? Visibility.Collapsed : Visibility.Visible;
         StorageView.Visibility = storage ? Visibility.Visible : Visibility.Collapsed;
         Ribbon.Children.Clear();
@@ -74,13 +101,17 @@ public partial class MainWindow : Window
             var icon = new Image { Source = command.Icon, Width = 28, Height = 28 };
             var text = new TextBlock { TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 3, 0, 0) };
             text.SetBinding(TextBlock.TextProperty, LocExtension.Create(command.TextKey));
-            commands.Children.Add(new Button
+            var button = new Button
             {
                 Command = command,
-                MinWidth = 44,
+                Width = (double)FindResource("RibbonButtonWidth"),
                 Style = (Style)FindResource("FlatButton"),
                 Content = new StackPanel { Children = { icon, text } },
-            });
+            };
+            var name = LocExtension.Create(command.TextKey);
+            name.Converter = SingleLine.Instance;
+            button.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, name);
+            commands.Children.Add(button);
         }
 
         var caption = new TextBlock { FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
@@ -119,7 +150,8 @@ public partial class MainWindow : Window
     {
         MenuGroups.Children.Clear();
         MenuCommands.Children.Clear();
-        AddGroup("MenuSettingsGroup", "IconSettings", ("MenuSettings", ShowSettings));
+        AddGroup("MenuSettingsGroup", "IconSettings", ("MenuSettings", ShowSettings), ("MenuProfiles", ShowProfiles),
+            ("MenuExport", ExportSettings), ("MenuImport", ImportSettings));
         AddGroup("MenuHelpGroup", "IconHelp", ("MenuAbout", ShowAbout));
     }
 
@@ -164,26 +196,9 @@ public partial class MainWindow : Window
         button.Padding = new Thickness(8, 9, 8, 9);
     }
 
-    private void OnAppMenu(object sender, RoutedEventArgs e)
-    {
-        MenuCommands.Children.Clear();
-        AppMenu.IsOpen = true;
-    }
 
     private void OnClose(object sender, RoutedEventArgs e) => Close();
 
-    private void ShowSettings()
-    {
-        var dialog = new SettingsWindow(_settings) { Owner = this };
-        if (dialog.ShowDialog() != true) return;
-        L.Select(_settings.Language);
-        ThemeManager.Apply(_settings.Design);
-        try { _store.Save(_settings); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show(this, L.Text("SettingsSaveFailed", ex.Message), L.Text("AppName"), MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
 
     private void ShowAbout() => new AboutWindow { Owner = this }.ShowDialog();
 

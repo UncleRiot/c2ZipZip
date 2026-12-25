@@ -1,0 +1,102 @@
+<Window x:Class="C2ZipZip.OptionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:C2ZipZip"
+        Title="{local:Loc BackupOptions}" Style="{StaticResource AppWindow}" Width="780" Height="680" MinWidth="640" MinHeight="420"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="12">
+            <Button Style="{StaticResource DialogButton}" Content="{local:Loc Ok}" IsDefault="True" Click="OnOk" />
+            <Button Style="{StaticResource DialogButton}" Content="{local:Loc Cancel}" IsCancel="True" />
+        </StackPanel>
+        <ListBox x:Name="Categories" DockPanel.Dock="Left" Width="160" BorderThickness="0,0,1,0" SelectionChanged="OnCategory">
+            <ListBoxItem Content="{local:Loc CategorySchedule}" />
+            <ListBoxItem Content="{local:Loc CategoryStorage}" />
+            <ListBoxItem Content="{local:Loc CategoryVerify}" />
+            <ListBoxItem Content="{local:Loc CategoryWarnings}" />
+        </ListBox>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Grid Margin="12,12,12,0">
+                <StackPanel x:Name="SchedulePage">
+                    <Border Style="{StaticResource NoteBox}"><TextBlock Text="{local:Loc ScheduleNote}" TextWrapping="Wrap" /></Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel IsEnabled="False">
+                            <TextBlock Text="{local:Loc Full}" FontSize="15" Margin="0,0,0,6" />
+                            <RadioButton GroupName="SchedulePageFull" Content="{local:Loc ScheduleRecurrence}" />
+                            <RadioButton GroupName="SchedulePageFull" Content="{local:Loc ScheduleManual}" IsChecked="True" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel IsEnabled="False">
+                            <TextBlock Text="{local:Loc Incremental}" FontSize="15" Margin="0,0,0,6" />
+                            <RadioButton GroupName="SchedulePageIncremental" Content="{local:Loc ScheduleRecurrence}" />
+                            <RadioButton GroupName="SchedulePageIncremental" Content="{local:Loc ScheduleManual}" IsChecked="True" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel x:Name="StoragePage">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc AllJobs}" FontSize="15" Margin="0,0,0,8" />
+                            <Label Content="{local:Loc StorageLabel}" Target="{Binding ElementName=Storages}" />
+                            <ComboBox x:Name="Storages" DisplayMemberPath="Name" SelectedValuePath="Id" />
+                            <CheckBox x:Name="PreScanBox" Content="{local:Loc PreScan}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc Full}" FontSize="15" Margin="0,0,0,8" />
+                            <Label Content="{local:Loc KeepLabel}" Target="{Binding ElementName=FullKeep}" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox x:Name="FullKeep" Width="100" MaxLength="4" />
+                                <ComboBox x:Name="FullUnit" Width="130" Margin="8,0,0,0" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
+                            </StackPanel>
+                            <Label Content="{local:Loc CompressionLabel}" Target="{Binding ElementName=FullCompression}" Margin="0,8,0,0" />
+                            <ComboBox x:Name="FullCompression" Width="208" HorizontalAlignment="Left" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc Incremental}" FontSize="15" Margin="0,0,0,8" />
+                            <Label Content="{local:Loc KeepLabel}" Target="{Binding ElementName=IncrementalKeep}" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox x:Name="IncrementalKeep" Width="100" MaxLength="4" />
+                                <ComboBox x:Name="IncrementalUnit" Width="130" Margin="8,0,0,0" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
+                            </StackPanel>
+                            <Label Content="{local:Loc CompressionLabel}" Target="{Binding ElementName=IncrementalCompression}" Margin="0,8,0,0" />
+                            <ComboBox x:Name="IncrementalCompression" Width="208" HorizontalAlignment="Left" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel x:Name="VerifyPage">
+                    <Border Style="{StaticResource NoteBox}"><TextBlock Text="{local:Loc VerifyNote}" TextWrapping="Wrap" /></Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel IsEnabled="False">
+                            <TextBlock Text="{local:Loc Full}" FontSize="15" Margin="0,0,0,6" />
+                            <RadioButton GroupName="VerifyPageFull" Content="{local:Loc VerifyAtEnd}" />
+                            <RadioButton GroupName="VerifyPageFull" Content="{local:Loc VerifyNone}" IsChecked="True" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel IsEnabled="False">
+                            <TextBlock Text="{local:Loc Incremental}" FontSize="15" Margin="0,0,0,6" />
+                            <RadioButton GroupName="VerifyPageIncremental" Content="{local:Loc VerifyAtEnd}" />
+                            <RadioButton GroupName="VerifyPageIncremental" Content="{local:Loc VerifyNone}" IsChecked="True" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel x:Name="WarningPage">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc IgnoreTitle}" FontSize="15" Margin="0,0,0,8" />
+                            <CheckBox x:Name="IgnoreLockedBox" Content="{local:Loc IgnoreLocked}" />
+                            <TextBlock Text="{local:Loc IgnoreListLabel}" TextWrapping="Wrap" Margin="0,12,0,6" />
+                            <local:RuleList x:Name="IgnoreList" Height="280" />
+                            <TextBlock Text="{local:Loc IgnoreExplain}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource TextMutedBrush}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

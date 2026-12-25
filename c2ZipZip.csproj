@@ -21,5 +21,6 @@
     <ProjectReference Include="Core\c2ZipZip.Core.csproj" />
     <Content Include="Core\Languages\*.json" Link="languages\%(Filename)%(Extension)" TargetPath="languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="Resources\App.ico" />
+    <Resource Include="Resources\AppIcon.png" />
   </ItemGroup>
 </Project>
