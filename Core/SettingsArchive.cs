@@ -3,12 +3,12 @@ using System.Text.RegularExpressions;
 
 namespace C2ZipZip.Core;
 
-// ANCHOR SETTINGS_ARCHIVE: one ZIP with settings, jobs, history, catalogs and logs.
+// ANCHOR SETTINGS_ARCHIVE: one ZIP with settings, jobs, history, upload state, catalogs and logs.
 public static class SettingsArchive
 {
     private static readonly (string Name, Func<AppFolders, string> Folder, string Pattern, Regex Allowed)[] Parts =
     [
-        ("settings", f => f.Settings, "*.json", new Regex(@"^(settings|jobs|history)\.json$")),
+        ("settings", f => f.Settings, "*.json", new Regex(@"^(settings|jobs|history|uploads)\.json$")),
         ("catalog", f => f.Catalog, "*.db", new Regex(@"^[0-9a-fA-F-]{36}\.db$")),
         ("logs", f => f.Logs, "*.html", new Regex(@"^[\w-]+\.html$")),
     ];

@@ -21,11 +21,14 @@ static class FolderChecks
 
             // Backup and restore of the settings.
             string archive = Path.Combine(root, "Settings-Backup", "b.zip");
+            File.WriteAllText(Path.Combine(root, "Settings", "uploads.json"), "[]");
             SettingsArchive.Export(archive, folders, root);
+            File.Delete(Path.Combine(root, "Settings", "uploads.json"));
             File.WriteAllText(Path.Combine(root, "Settings", "jobs.json"), "{\"Jobs\":[]}");
             File.Delete(Path.Combine(root, "Catalog", catalog));
             SettingsArchive.Import(archive, folders, root);
             check(File.ReadAllText(Path.Combine(root, "Settings", "jobs.json")) == "{}" && File.Exists(Path.Combine(root, "Catalog", catalog)), "restore");
+            check(File.Exists(Path.Combine(root, "Settings", "uploads.json")), "upload state is part of the backup");
             string other = Path.Combine(root, "other.zip");
             System.IO.Compression.ZipFile.CreateFromDirectory(Path.Combine(root, "Catalog"), other);
             try { SettingsArchive.Import(other, folders, root); check(false, "foreign ZIP refused"); }

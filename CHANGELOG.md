@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.30 (2026-12-25)
+- Die Einstellungssicherung enthält jetzt auch den Upload-Stand.
+
 ## 0.4.29 (2026-12-25)
 - Upload-Zeile nur im ausgeklappten Auftrag; die Auftragszeile zeigt den laufenden Upload mit Play-Symbol (fehlende Dateien rot).
 
