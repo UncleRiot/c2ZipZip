@@ -10,7 +10,7 @@ internal sealed class SourceScanner(IReadOnlyCollection<SelectionRule> rules, st
 {
     /// <summary>Folders that could not be read; nothing below them may count as deleted.</summary>
     public List<string> Unreadable { get; } = [];
-    /// <summary>A selected source is completely missing, so the run cannot count as complete.</summary>
+    /// <summary>A selected source is completely missing: a warning, but older backups may hold its last copy.</summary>
     public bool SourceMissing { get; private set; }
 
     private bool HasIncludeBelow(string path) =>
@@ -30,9 +30,8 @@ internal sealed class SourceScanner(IReadOnlyCollection<SelectionRule> rules, st
             }
             else
             {
-                SourceMissing = true;
                 Unreadable.Add(start);
-                run.Error(L.Text("LogSourceMissing", start));
+                if (run.Missing(start)) SourceMissing = true;
             }
         }
     }
@@ -64,6 +63,7 @@ internal sealed class SourceScanner(IReadOnlyCollection<SelectionRule> rules, st
             }
             run.Progress.Directories++;
             run.Progress.Directory = folder.FullName;
+            run.Progress.File = ""; // the last copied file is not from here
             foreach (var entry in entries)
             {
                 bool included = Selection.IsIncluded(rules, entry.FullName, entry is DirectoryInfo);

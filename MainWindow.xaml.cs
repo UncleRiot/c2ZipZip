@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly RibbonGroup[] _jobGroups;
     private readonly RibbonGroup[] _historyGroups;
     private readonly RibbonGroup[] _storageGroups;
+    private readonly RibbonGroup[] _overviewGroups;
 
     private readonly DataStore _dataStore;
     private readonly BackupData _data;
@@ -32,16 +33,23 @@ public partial class MainWindow : Window
         _folders = folders;
         InitializeComponent();
 
-        _jobGroups =
-        [
-            new("GroupBackups", [new("CommandNewJob", "IconNewJob", NewJob)]),
-            new("GroupJobs", [new("CommandEdit", "IconEdit", EditJob, () => CanChange),
-                new("CommandCopy", "IconCopy", CopyJob, () => SelectedJob is not null),
-                new("CommandDelete", "IconDelete", DeleteJob, () => CanChange),
-                new("CommandRunNow", "IconRun", RunJob, () => CanRun), new("CommandCancel", "IconStop", CancelRun, () => CanCancel)]),
-        ];
+        AppCommand newJob = new("CommandNewJob", "IconNewJob", NewJob) { MenuTextKey = "MenuNewJob" },
+            newVerify = new("CommandNewVerify", "IconVerify", NewVerify, () => _data!.Jobs.Count > 0) { MenuTextKey = "MenuNewVerify" },
+            // One command everywhere; what it starts with depends on the view.
+            restore = new("CommandRestore", "IconRestore", NewRestore, () => CanRestore),
+            edit = new("CommandEdit", "IconEdit", EditJob, () => CanChange),
+            copy = new("CommandCopy", "IconCopy", CopyJob, () => SelectedJob is not null),
+            delete = new("CommandDelete", "IconDelete", DeleteJob, () => CanChange),
+            run = new("CommandRunNow", "IconRun", RunJob, () => CanRun),
+            cancel = new("CommandCancel", "IconStop", CancelRun, () => CanCancel);
+        var newJobs = new RibbonGroup("GroupNewJob", [newJob, restore, newVerify]);
+        _jobGroups = [newJobs, new("GroupJobs", [edit, copy, delete, run, cancel])];
+        // ANCHOR JOB_MENU: the same commands, first what concerns the selected job, new jobs last.
+        RibbonGroup[] jobMenu = [new("", [run, cancel]), new("", [edit, copy, delete]), new("", [restore]), new("", [newJob, newVerify])];
         _historyGroups = [new("GroupHistory", [new("CommandViewLog", "IconLog", ViewLog, () => HasFinishedHistory),
+            new("CommandReconfigure", "IconEdit", Reconfigure, () => CanReconfigure),
             new("CommandDelete", "IconDelete", DeleteHistory, () => HasFinishedHistory)])];
+        _overviewGroups = [newJobs, .. _historyGroups];
         // Same grouping as in the job monitor, so the icons keep their place when switching.
         _storageGroups =
         [
@@ -49,29 +57,34 @@ public partial class MainWindow : Window
             new("GroupStorage", [new("CommandEdit", "IconEdit", EditSelectedStorage, () => _openStorage is null && SelectedStorage is not null),
                 new("CommandRemove", "IconDelete", RemoveStorage, () => _openStorage is null && SelectedStorage is not null),
                 new("CommandInventory", "IconDrive", InventoryStorage, () => _openStorage is null && SelectedStorage is not null && !_runner.IsBusy)]),
+            new("GroupRestore", [restore]),
             new("GroupSets", [new("CommandExpire", "IconExpire", Expire, () => CanExpire),
                 new("CommandContents", "IconLog", ShowContents, () => CanShowContents)]),
         ];
 
-        Jobs.ContextMenu = BuildContextMenu(_jobGroups);
+        Jobs.ContextMenu = BuildContextMenu(jobMenu);
         Histories.ContextMenu = BuildContextMenu(_historyGroups);
-        Storages.ContextMenu = BuildContextMenu(_storageGroups.Take(2));
+        OneTimeJobs.ContextMenu = BuildContextMenu(_historyGroups);
+        DayRuns.ContextMenu = BuildContextMenu(_historyGroups);
+        Storages.ContextMenu = BuildContextMenu(_storageGroups.Take(3));
         Sets.ContextMenu = BuildContextMenu(_storageGroups.Skip(2));
 
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
         L.LanguageChanged += (_, _) => { UpdateTexts(); ShowJobs(); ShowHistory(); ShowStorages(); ShowSets(); };
         UpdateTexts();
         ShowTab();
+        InitializeVerify(AppFolders.Resolve(folders.Settings));
         InitializeUploads(AppFolders.Resolve(folders.Settings));
         InitializeRuns();
         LogWindow.FindJob = JobForLog;
+        LogWindow.FindSets = SetsForLog;
         ShowJobs();
         ShowStorages();
     }
 
     private void UpdateTexts()
     {
-        JobsTitle.Text = Ui.JobsTitle(_data.Jobs.Count);
+        JobsTitle.Text = Ui.JobsTitle(_data.Jobs.Count + _data.Restores.Count);
         SetEntry(CloseEntry, "MenuClose");
         BuildAppMenu();
     }
@@ -83,12 +96,13 @@ public partial class MainWindow : Window
 
     private void ShowTab()
     {
-        bool storage = StorageTab.IsChecked == true;
+        bool storage = StorageTab.IsChecked == true, overview = OverviewTab.IsChecked == true;
         if (storage) ShowStorages();
-        MonitorView.Visibility = storage ? Visibility.Collapsed : Visibility.Visible;
+        OverviewView.Visibility = overview ? Visibility.Visible : Visibility.Collapsed;
+        MonitorView.Visibility = storage || overview ? Visibility.Collapsed : Visibility.Visible;
         StorageView.Visibility = storage ? Visibility.Visible : Visibility.Collapsed;
         Ribbon.Children.Clear();
-        foreach (var group in storage ? _storageGroups : [.. _jobGroups, .. _historyGroups])
+        foreach (var group in storage ? _storageGroups : overview ? _overviewGroups : [.. _jobGroups, .. _historyGroups])
             Ribbon.Children.Add(BuildRibbonGroup(group));
     }
 
@@ -136,7 +150,7 @@ public partial class MainWindow : Window
             {
                 var item = new MenuItem { Command = command, Icon = new Image { Source = command.Icon, Width = 16, Height = 16 } };
                 // Ribbon captions use two lines; menu entries use one.
-                var binding = LocExtension.Create(command.TextKey);
+                var binding = LocExtension.Create(command.MenuTextKey ?? command.TextKey);
                 binding.Converter = SingleLine.Instance;
                 item.SetBinding(HeaderedItemsControl.HeaderProperty, binding);
                 menu.Items.Add(item);
@@ -152,7 +166,7 @@ public partial class MainWindow : Window
         MenuCommands.Children.Clear();
         AddGroup("MenuSettingsGroup", "IconSettings", ("MenuSettings", ShowSettings), ("MenuProfiles", ShowProfiles),
             ("MenuExport", ExportSettings), ("MenuImport", ImportSettings));
-        AddGroup("MenuHelpGroup", "IconHelp", ("MenuAbout", ShowAbout));
+        AddGroup("MenuHelpGroup", "IconHelp", ("MenuWiki", () => AboutWindow.Open(this, AboutWindow.HelpUrl)), ("MenuAbout", ShowAbout));
     }
 
     private void AddGroup(string textKey, string iconKey, params (string TextKey, Action Run)[] entries)

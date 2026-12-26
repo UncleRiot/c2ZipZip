@@ -21,8 +21,11 @@ public partial class ActivityWindow : Window
         _jobName = jobName;
         InitializeComponent();
         Ui.Prepare(this);
-        Fill(Details, "ActivityJobName", "ActivityType", "ActivityStatus", "ActivityOperation", "StorageLabel", "ActivityTarget", "ActivityDirectory", "ActivityFile");
-        Fill(Counts, "ActivityDirectories", "ActivityFiles", "ActivitySkipped", "ActivityErrors", "ActivityBytes");
+        // ANCHOR ACTIVITY_DETAILS: the job, then what is read, then what is written; a little space between them.
+        Fill(Details, "ActivityJobName", "ActivityType", "ActivityStatus", "ActivityOperation", "StorageLabel",
+            "ActivityDirectory", "ActivityFile", "ActivityTarget", "ActivityTargetFile");
+        foreach (string first in new[] { "ActivityDirectory", "ActivityTarget" }) ((Grid)_values[first].Parent).Margin = new Thickness(6, 12, 6, 2);
+        Fill(Counts, "ActivityDirectories", "ActivityFiles", "ActivitySkipped", "ActivityErrors", "ActivityBytes", "ActivityKept");
         Fill(Times, "ActivityRate", "ActivityStart", "ActivityElapsed", "ActivityTotal", "ActivityRemaining");
         Refresh();
     }
@@ -49,6 +52,23 @@ public partial class ActivityWindow : Window
         _values[key].ToolTip = text.Length == 0 ? null : text;
     }
 
+    // What a restore measures, below source and target; hidden for backups.
+    private void ShowDiagnosis(DiagnosisView? view)
+    {
+        string[] keys = ["ActivityStaging", "ActivityBottleneck", "ActivityIndicator"];
+        if (view is null && !_values.ContainsKey(keys[0])) return;
+        if (!_values.ContainsKey(keys[0]))
+        {
+            Fill(Details, keys);
+            ((Grid)_values[keys[0]].Parent).Margin = new Thickness(6, 12, 6, 2);
+        }
+        foreach (string key in keys) ((Grid)_values[key].Parent).Visibility = view is null ? Visibility.Collapsed : Visibility.Visible;
+        Set(keys[0], view?.Staging ?? "");
+        Set(keys[1], view?.Bottleneck ?? "");
+        Set(keys[2], view?.Indicator ?? "");
+        _values[keys[1]].SetResourceReference(TextBlock.ForegroundProperty, view is { Advice: true } ? "WarningBrush" : "TextBrush");
+    }
+
     /// <summary>Upload state of the storage; null hides the line.</summary>
     public void ShowSync(StorageSync? sync)
     {
@@ -66,25 +86,30 @@ public partial class ActivityWindow : Window
         Header.Text = _jobName;
 
         Set("ActivityJobName", _jobName);
-        Set("ActivityType", record is null ? "" : L.Text("JobType" + record.Type));
+        Set("ActivityType", record is null ? "" : L.Text(record.TypeKey));
         Set("ActivityStatus", _runner.IsQueued(_jobId) ? L.Text("JobStateQueued") : record is null ? L.Text("JobStatusNever") : L.Text("Status" + record.Status));
         Set("ActivityOperation", progress?.Operation ?? "");
         Set("StorageLabel", record?.StorageName ?? "");
-        Set("ActivityTarget", progress?.Target ?? "");
+        string written = progress?.TargetFile ?? "";
         Set("ActivityDirectory", progress?.Directory ?? "");
-        Set("ActivityFile", progress?.File ?? "");
+        Set("ActivityFile", Path.GetFileName(progress?.File ?? ""));
+        Set("ActivityTarget", written.Length > 0 ? Path.GetDirectoryName(written) ?? "" : progress?.Target ?? "");
+        Set("ActivityTargetFile", written.Length > 0 && progress?.TargetMaxBytes is { } max
+            ? L.Text(record?.Restore is null ? "ActivityZipSize" : "ActivityLoadSize", Path.GetFileName(written), Ui.Size(progress.TargetBytes), Ui.Size(max)) : Path.GetFileName(written));
+        ShowDiagnosis(progress?.Diagnosis);
         Set("ActivityDirectories", progress?.Directories.ToString("N0") ?? "");
         Set("ActivityFiles", record?.Files.ToString("N0") ?? "");
         Set("ActivitySkipped", progress?.Skipped.ToString("N0") ?? "");
         Set("ActivityErrors", progress?.Errors.ToString("N0") ?? "");
         Set("ActivityBytes", record is null ? "" : Ui.Size(record.Bytes));
+        // Only for a backup that continues a broken-off one.
+        ((Grid)_values["ActivityKept"].Parent).Visibility = record is { KeptBytes: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        Set("ActivityKept", Ui.Size(record?.KeptBytes ?? 0));
         Set("ActivityRate", record is { Rate: > 0 } ? Ui.Size((long)record.Rate) + "/s" : "");
         Set("ActivityStart", record?.Started.ToString("G") ?? "");
         Set("ActivityElapsed", record?.Elapsed.ToString(@"hh\:mm\:ss") ?? "");
         Set("ActivityTotal", record?.TotalBytes is { } total ? Ui.Size(total) : L.Text("NotAvailable"));
-        Set("ActivityRemaining", run is not null && record is { TotalBytes: > 0, Rate: > 0 }
-            ? TimeSpan.FromSeconds(Math.Max(0, record.TotalBytes.Value - record.Bytes) / record.Rate).ToString(@"hh\:mm\:ss")
-            : L.Text("NotAvailable"));
+        Set("ActivityRemaining", run is not null && record?.Remaining is { } remaining ? remaining.ToString(@"hh\:mm\:ss") : L.Text("NotAvailable"));
         double? percent = record?.Percent;
         Progress.IsIndeterminate = run is not null && percent is null;
         Progress.Value = percent ?? 0;

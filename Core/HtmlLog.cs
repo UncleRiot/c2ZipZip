@@ -12,9 +12,10 @@ public static class HtmlLog
             .Select(m => (Path: WebUtility.HtmlDecode(m.Groups[1].Value), Locked: m.Groups[2].Success))
             .DistinctBy(x => x.Path, StringComparer.OrdinalIgnoreCase).ToList();
 
-    public static void Write(string file, RunRecord record, RunProgress progress, IReadOnlyList<RunMessage> messages)
+    private static string E(string text) => WebUtility.HtmlEncode(text);
+
+    private static StringBuilder Head(RunRecord record)
     {
-        static string E(string text) => WebUtility.HtmlEncode(text);
         var html = new StringBuilder("<!DOCTYPE html>\n<meta charset=\"utf-8\">\n");
         html.Append($"<title>{E(record.JobName)}</title>\n<style>body{{font:15px Segoe UI,sans-serif;margin:24px;color:#222}}" +
             "table{border-collapse:collapse;margin-bottom:20px}td{border:1px solid #ccc;padding:4px 10px}td:first-child{font-weight:600}" +
@@ -23,21 +24,65 @@ public static class HtmlLog
             ".group label:before{content:'\\25B6\\00A0\\00A0'}.group input:checked+label:before{content:'\\25BC\\00A0\\00A0'}" +
             ".group input:focus+label{text-decoration:underline}.group ul{display:none}.group input:checked+label+ul{display:block}</style>\n");
         html.Append($"<h1>{E(record.JobName)}</h1>\n<table>\n");
+        return html;
+    }
+
+    /// <summary>Messages of a check, line by line.</summary>
+    public static void Append(string file, IReadOnlyList<RunMessage> messages)
+    {
+        var html = new StringBuilder($"<h2>{E(L.Text("JobTypeVerify"))}</h2>\n<ul>\n");
+        foreach (var message in messages) html.Append($"<li class=\"{message.Kind}\">{E(message.Text)}</li>\n");
+        File.AppendAllText(file, html.Append("</ul>\n").ToString());
+    }
+
+    public static void WriteVerify(string file, RunRecord record, IReadOnlyList<RunMessage> messages)
+    {
+        var html = Head(record);
+        void Row(string key, string value, string css = "") => html.Append($"<tr><td>{E(L.Text(key))}</td><td class=\"{css}\">{E(value)}</td></tr>\n");
+        Row("ColumnJobStatus", L.Text("VerifyRecord" + record.Status), record.Status.ToString());
+        Row("ColumnStorage", record.StorageName);
+        Row("ColumnStartTime", record.Started.ToString("G"));
+        Row("ColumnEndTime", record.Ended?.ToString("G") ?? "");
+        Row("LogVerified", record.Files.ToString("N0"));
+        Row("LogVerifiedBytes", Format.Size(record.Bytes));
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, html.Append("</table>\n").ToString());
+        Append(file, messages);
+    }
+
+    public static void Write(string file, RunRecord record, RunProgress progress, IReadOnlyList<RunMessage> messages)
+    {
+        var html = Head(record);
         void Row(string key, string value, string css = "") => html.Append($"<tr><td>{E(L.Text(key))}</td><td class=\"{css}\">{E(value)}</td></tr>\n");
         Row("ColumnJobStatus", L.Text("Status" + record.Status), record.Status.ToString());
-        Row("ColumnBackupMethod", L.Text("JobType" + record.Type) + " · " + L.Text("Compression" + record.Compression));
+        var restore = record.Restore;
+        Row(restore is null ? "ColumnBackupMethod" : "ColumnJobType", L.Text(record.TypeKey) + (restore is null ? " · " + L.Text("Compression" + record.Compression) : ""));
         Row("ColumnStorage", record.StorageName);
+        if (restore is not null)
+        {
+            Row("LogRestoreSet", $"{restore.SourceJobName} · {restore.RunStarted:g}");
+            Row("RestoreExistingTitle", L.Text("Existing" + restore.Existing));
+        }
         Row("LogTargetFolder", progress.Target);
         Row("ColumnSelections", record.Selections);
         Row("ColumnStartTime", record.Started.ToString("G"));
         Row("ColumnEndTime", record.Ended?.ToString("G") ?? "");
         Row("LogDuration", Format.Duration(record.Elapsed));
-        Row("LogFiles", progress.Files.ToString("N0"));
+        Row(restore is null ? "LogFiles" : "LogRestoredFiles", progress.Files.ToString("N0"));
         Row("LogSkipped", progress.Skipped.ToString("N0"));
         Row("LogSourceBytes", Format.Size(record.Bytes));
         Row("LogWrittenBytes", Format.Size(record.WrittenBytes));
-        if (record.Bytes > 0 && record.WrittenBytes > 0) Row("LogFactor", Format.Factor((double)record.Bytes / record.WrittenBytes));
+        if (restore is null && record.Bytes > 0 && record.WrittenBytes > 0) Row("LogFactor", Format.Factor((double)record.Bytes / record.WrittenBytes));
         html.Append("</table>\n");
+        if (progress.Diagnosis is { } diagnosis)
+        {
+            html.Append($"<h2>{E(L.Text("Diagnosis"))}</h2>\n<table>\n");
+            Row("DiagBottleneck", diagnosis.Bottleneck, diagnosis.Advice ? "Warning" : "");
+            Row("DiagStaging", diagnosis.Staging);
+            Row("DiagTimes", diagnosis.Times);
+            Row("DiagIndicator", diagnosis.Indicator);
+            html.Append("</table>\n");
+        }
         if (messages.Count > 0)
         {
             html.Append($"<h2>{E(L.Text("LogMessages"))}</h2>\n");

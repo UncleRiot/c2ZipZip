@@ -14,7 +14,7 @@ public partial class MainWindow
     private readonly Dictionary<Guid, ActivityWindow> _activity = [];
     private bool _closeWhenStopped;
 
-    private HistoryRow? SelectedHistory => Histories.SelectedItem as HistoryRow;
+    private HistoryRow? SelectedHistory => (OverviewTab.IsChecked == true ? _overviewGrid ?? DayRuns : Histories).SelectedItem as HistoryRow;
 
     private void InitializeRuns()
     {
@@ -29,12 +29,14 @@ public partial class MainWindow
         ageTimer.Start();
         _runner.Changed += OnRunsChanged;
         Closing += OnClosing;
+        DropFinishedRestores();
         ShowHistory();
     }
 
     private void OnRunsChanged()
     {
         _timer.IsEnabled = _runner.IsBusy;
+        DropFinishedRestores();
         ShowJobs();
         ShowHistory();
         foreach (var row in Storages.Items.OfType<StorageRow>()) row.Refresh();
@@ -50,35 +52,36 @@ public partial class MainWindow
     private StorageSync SyncOf(StorageTarget storage)
     {
         var sync = StorageSync.Of(_rclone.Latest, storage.Path);
-        return sync.State == SyncState.Idle && _runner.Current?.Record.StorageId == storage.Id ? sync with { State = SyncState.Upload } : sync;
+        return sync.State == SyncState.Idle && _runner.Current?.Record is { Restore: null } writing && writing.StorageId == storage.Id ? sync with { State = SyncState.Upload } : sync;
     }
 
     private void ShowSync()
     {
         TrackUploads();
+        TickVerify();
         foreach (var row in Storages.Items.OfType<StorageRow>()) row.Sync = SyncOf(row.Target);
         foreach (var (job, window) in _activity)
             window.ShowSync(_rclone.Enabled && _data.Jobs.FirstOrDefault(j => j.Id == job) is { } definition
-                && _data.Storages.FirstOrDefault(s => s.Id == definition.StorageId) is { } storage ? SyncOf(storage) : null);
+                && _data.Storages.FirstOrDefault(s => s.Id == definition.StorageId) is { } storage && IsCloud(storage) ? SyncOf(storage) : null);
     }
 
     private void OnTick()
     {
         _runner.Current?.Sync();
-        foreach (var row in Jobs.Items.OfType<JobRow>()) row.Refresh();
-        foreach (var row in Histories.Items.OfType<HistoryRow>().Where(r => r.StatusKey == RunStatus.Running)) row.Refresh();
+        foreach (var row in Jobs.Items.OfType<Row>().Where(r => r is JobRow or RestoreRow)) row.Refresh();
+        foreach (var row in _historyRows.Where(r => r.StatusKey == RunStatus.Running)) row.Refresh();
         foreach (var window in _activity.Values) window.Refresh();
         RefreshCommands();
     }
 
     private void ShowHistory()
     {
-        var selected = SelectedHistory?.Record;
         var rows = _runner.History.Select(r => new HistoryRow(r, _data.Storages.FirstOrDefault(s => s.Id == r.StorageId)))
             .Concat(_uploads.Where(u => u.Complete).Select(u => (HistoryRow)new UploadHistoryRow(u, _runner.History.FirstOrDefault(r => r.Id == u.RunId), _data.Storages.FirstOrDefault(s => s.Id == u.StorageId))))
             .OrderByDescending(r => r.Sort).ToList();
-        Histories.ItemsSource = rows;
-        Histories.SelectedItem = rows.FirstOrDefault(r => r.Record == selected && r is not UploadHistoryRow);
+        _historyRows = rows;
+        FillHistory(Histories, rows);
+        ShowOverview();
         NoHistoryHint.Visibility = rows.Count == 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
         HistoriesTitle.Text = rows.Count == 1 ? L.Text("HistoriesTitleOne") : L.Text("HistoriesTitle", rows.Count);
         RefreshCommands();
@@ -87,25 +90,37 @@ public partial class MainWindow
     // "Run now" on the job itself means incremental; without a full backup the engine runs a full one.
     private void RunJob()
     {
+        if (SelectedVerify is { } check) { RequestVerify(check.Verify, _runner.Last(check.Verify.JobId), trusted: false, manual: true); ShowJobs(); return; }
+        if (SelectedRestore is { } restore) { StartRestore(restore.Restore); return; }
         if (SelectedJob is not { Target: { } storage } row) return;
         _expanded.Add(row.Job.Id);
         bool keepIncremental = false;
         // Only the incremental line asks; starting the job itself decides on its own.
-        if (row.Type == RunType.Incremental && new BackupEngine(AppFolders.Resolve(_folders.Catalog), _settings.NameScheme).WouldRunFullForSelection(row.Job, storage))
+        if (row.Type == RunType.Incremental && new BackupEngine(AppFolders.Resolve(_folders.Catalog), _settings.NameScheme).AskBeforeFull(row.Job, storage, DateTime.Now) is { } question)
         {
-            if (MessageWindow.Choose(this, L.Text("AskSelectionWidened"), L.Text("JobTypeFull"), L.Text("JobTypeIncremental")) is not { } full) return;
+            if (MessageWindow.Choose(this, question, L.Text("JobTypeFull"), L.Text("JobTypeIncremental")) is not { } full) return;
             keepIncremental = !full;
         }
         _runner.Start(row.Job, storage, row.Type ?? RunType.Incremental, keepIncremental);
     }
 
-    private bool CanRun => SelectedJob is { Target: not null } row && !_runner.IsActive(row.Job.Id);
-    private bool CanCancel => SelectedJob is { } row && _runner.IsActive(row.Job.Id);
-    private bool CanChange => SelectedJob is { } row && !_runner.IsActive(row.Job.Id);
+    private bool CanRun => SelectedRestore is { } r ? r.Target is not null && !_runner.IsActive(r.Restore.Id) : SelectedVerify is { } v ? _live?.Verify != v.Verify : SelectedJob is { Target: not null } row && !_runner.IsActive(row.Job.Id);
+    private bool CanCancel => SelectedRestore is { } r ? _runner.IsActive(r.Restore.Id) : SelectedVerify is { } v ? VerifyOpen(v.Verify)
+        : SelectedJob is { } row && _runner.IsActive(row.Job.Id) || OpenUploads().Count > 0;
+    private bool CanChange => SelectedRestore is { } r ? !_runner.IsActive(r.Restore.Id) : SelectedVerify is { } v ? _live?.Verify != v.Verify : SelectedJob is { } row && !_runner.IsActive(row.Job.Id);
 
     private void CancelRun()
     {
-        if (SelectedJob is { } row && Ui.Confirm(this, L.Text("ConfirmCancel", row.Job.Name))) _runner.Cancel(row.Job.Id);
+        if (SelectedRestore is { } restore)
+        {
+            if (Ui.Confirm(this, L.Text("ConfirmCancel", restore.Name))) _runner.Cancel(restore.Restore.Id);
+        }
+        else if (SelectedVerify is { } check) CancelVerify(check.Verify);
+        else if (SelectedJob is { } row && _runner.IsActive(row.Job.Id))
+        {
+            if (Ui.Confirm(this, L.Text("ConfirmCancel", row.Job.Name))) _runner.Cancel(row.Job.Id);
+        }
+        else CancelUploads(OpenUploads());
     }
 
     private bool HasFinishedHistory => SelectedHistory is { StatusKey: not RunStatus.Running };
@@ -144,7 +159,7 @@ public partial class MainWindow
     private void OnHistoryDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (!OnRow(e) || SelectedHistory is not { } row) return;
-        if (row.StatusKey == RunStatus.Running) ShowActivity(row.Record.JobId, row.Record.JobName);
+        if (row.StatusKey == RunStatus.Running && !row.Record.Verify) ShowActivity(row.Record.JobId, row.Record.JobName);
         else OpenLog(this, row.Record, _runner.LogPath(row.Record));
     }
 

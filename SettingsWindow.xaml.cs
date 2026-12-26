@@ -7,9 +7,9 @@ namespace C2ZipZip;
 
 public partial class SettingsWindow : Window
 {
-    private static readonly string[] FolderKeys = ["FolderSettings", "FolderCatalog", "FolderLogs", "FolderSettingsBackup", "FolderBackups"];
+    private static readonly string[] FolderKeys = ["FolderSettings", "FolderCatalog", "FolderLogs", "FolderSettingsBackup", "FolderBackups", "FolderStaging"];
     private readonly AppSettings _settings;
-    private readonly TextBox[] _boxes = new TextBox[5];
+    private readonly TextBox[] _boxes = new TextBox[FolderKeys.Length];
 
     /// <summary>The folders as entered; valid after the dialog returned true.</summary>
     public AppFolders NewFolders { get; private set; }
@@ -26,12 +26,23 @@ public partial class SettingsWindow : Window
         SchemeBox.Text = settings.NameScheme;
         SeparatorBox.Text = settings.FolderSeparator;
         RcloneBox.IsChecked = settings.ConnectRclone;
+        StorageWaitBox.Text = settings.StorageWaitMinutes.ToString();
+        ContinueBox.IsChecked = settings.ContinueBackups;
+        StagingBox.IsChecked = settings.Staging;
+        StagingPercentBox.Text = settings.StagingPercent.ToString();
         OverdueBox.Text = settings.OverdueDays.ToString();
         RcloneState.Text = !settings.ConnectRclone ? L.Text("RcloneHint") : rclone is null ? L.Text("RcloneSilent") : L.Text("RcloneConnected", rclone.App);
         FoldersHint.Text = L.Text(busy ? "FoldersBusy" : "FoldersHint");
-        string[] values = [folders.Settings, folders.Catalog, folders.Logs, folders.SettingsBackup, folders.Backups];
+        string[] values = [folders.Settings, folders.Catalog, folders.Logs, folders.SettingsBackup, folders.Backups, folders.Staging];
         for (int i = 0; i < values.Length; i++) AddFolder(i, values[i], !busy);
+        Categories.SelectedIndex = 0;
         Ui.Prepare(this);
+    }
+
+    private void OnCategory(object sender, SelectionChangedEventArgs e)
+    {
+        FrameworkElement[] pages = [GeneralPage, BackupPage, RestorePage, Folders, RclonePage];
+        for (int i = 0; i < pages.Length; i++) pages[i].Visibility = i == Categories.SelectedIndex ? Visibility.Visible : Visibility.Hidden;
     }
 
     private void AddFolder(int index, string value, bool enabled)
@@ -58,7 +69,7 @@ public partial class SettingsWindow : Window
     private void OnOk(object sender, RoutedEventArgs e)
     {
         var defaults = new AppFolders();
-        string[] fallback = [defaults.Settings, defaults.Catalog, defaults.Logs, defaults.SettingsBackup, defaults.Backups];
+        string[] fallback = [defaults.Settings, defaults.Catalog, defaults.Logs, defaults.SettingsBackup, defaults.Backups, defaults.Staging];
         var values = new string[_boxes.Length];
         try
         {
@@ -73,10 +84,16 @@ public partial class SettingsWindow : Window
         string separator = SeparatorBox.Text.Length == 0 ? BackupEngine.DefaultSeparator : SeparatorBox.Text;
         if (!BackupEngine.IsSeparator(separator)) { Ui.Warn(this, L.Text("ErrorSeparator")); return; }
         if (!int.TryParse(OverdueBox.Text.Trim(), out int days) || days < 0) { Ui.Warn(this, L.Text("ErrorOverdue")); return; }
+        if (!int.TryParse(StagingPercentBox.Text.Trim(), out int percent) || percent is < 1 or > 100) { Ui.Warn(this, L.Text("ErrorStagingPercent")); return; }
+        if (!int.TryParse(StorageWaitBox.Text.Trim(), out int wait) || wait is < 0 or > 1440) { Ui.Warn(this, L.Text("ErrorStorageWait")); return; }
+        _settings.StorageWaitMinutes = wait;
+        _settings.ContinueBackups = ContinueBox.IsChecked == true;
         _settings.OverdueDays = days;
+        _settings.Staging = StagingBox.IsChecked == true;
+        _settings.StagingPercent = percent;
         _settings.FolderSeparator = separator;
         _settings.ConnectRclone = RcloneBox.IsChecked == true;
-        NewFolders = new AppFolders { Settings = values[0], Catalog = values[1], Logs = values[2], SettingsBackup = values[3], Backups = values[4] };
+        NewFolders = new AppFolders { Settings = values[0], Catalog = values[1], Logs = values[2], SettingsBackup = values[3], Backups = values[4], Staging = values[5] };
         _settings.Language = (string)Languages.SelectedValue;
         _settings.Design = (string)Designs.SelectedValue;
         _settings.NameScheme = SchemeBox.Text.Trim() is { Length: > 0 } scheme ? scheme : BackupEngine.DefaultScheme;

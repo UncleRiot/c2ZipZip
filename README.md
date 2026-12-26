@@ -1,4 +1,4 @@
-# c2ZipZip
+# c² ZipZip - Backup & Recovery
 
 A small, portable Windows backup application built with .NET 10 and WPF: full and incremental backups into ZIP files or plain copies, organised as jobs and storages. Local drives, folders and mounted cloud drives work as targets.
 
@@ -8,7 +8,7 @@ A small, portable Windows backup application built with .NET 10 and WPF: full an
 
 **Backup jobs**
 - Full and incremental backups, started by hand
-- Folder tree with check boxes, plus exclusions by name or pattern (`*.tmp`, `*\bin\`, `\cache\`); selection profiles can be reused
+- Folder tree with check boxes, plus exclusions by name or pattern (`*.tmp`, `*\bin\`, `\cache\`); selection lists store folders and exclusions as templates, and a job can take over several of them
 - ZIP files with a maximum size, or uncompressed 1:1 copies in a dated folder
 - Separate retention for full and incremental backups
 - Copy a job with all its settings
@@ -29,6 +29,12 @@ A small, portable Windows backup application built with .NET 10 and WPF: full an
 - The catalog can be rebuilt from the target ("Inventory")
 - Backup sets with their contents; expired sets can be removed by hand
 
+**Restore**
+- A wizard brings back files and folders of any backup set, to the original or a different location
+- Every file is compared with its checksum before it takes its place; existing files are skipped unless you choose otherwise
+- ZIPs from the cloud are downloaded first if enough of them is needed; a short diagnosis names the bottleneck and the threshold that fits
+- "Backup & Restore" shows a calendar with the result of each day and the restores that have run
+
 **Cloud drives with rcloneWinLE** (optional)
 
 If the target is a drive mounted by [rcloneWinLE](https://github.com/UncleRiot/rcloneWinLE) (0.7.24.0 or later), c2ZipZip shows the upload of every run with progress, a live log, a section in the HTML log and a history entry. Turn on the connection in the settings.
@@ -39,9 +45,8 @@ If the target is a drive mounted by [rcloneWinLE](https://github.com/UncleRiot/r
 
 ## Not included yet
 
-- Restore from within the application (the ZIP files and copies can be opened with any tool)
 - Scheduled runs
-- Verification of the written data
+- File permissions, links and empty folders are neither backed up nor restored
 - Backup of files that other programs keep locked (no VSS)
 
 ## Building

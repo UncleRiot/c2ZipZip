@@ -17,6 +17,13 @@ public sealed class AppSettings
     public bool ConnectRclone { get; set; }
     /// <summary>A job is shown red when its last backup is older than this; 0 switches it off.</summary>
     public int OverdueDays { get; set; } = 7;
+    /// <summary>A backup waits this long for a storage that went away; 0: it fails at once.</summary>
+    public int StorageWaitMinutes { get; set; } = BackupRecovery.DefaultMinutes;
+    /// <summary>The next run completes a backup that broke off.</summary>
+    public bool ContinueBackups { get; set; } = true;
+    /// <summary>Restore from the cloud: download a ZIP first if at least this share of it is needed.</summary>
+    public bool Staging { get; set; } = true;
+    public int StagingPercent { get; set; } = StagingOptions.DefaultPercent;
 }
 
 public sealed class WindowBounds

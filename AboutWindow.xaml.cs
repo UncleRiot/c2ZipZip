@@ -12,7 +12,7 @@ public partial class AboutWindow : Window
     // ANCHOR ABOUT_LINKS
     private const string Copyright = "Copyright © Daniel Capilla";
     private const string GitHubUrl = "https://github.com/UncleRiot/c2ZipZip";
-    private const string HelpUrl = GitHubUrl + "/wiki";
+    internal const string HelpUrl = GitHubUrl + "/wiki";
     private const string SupportUrl = "https://ko-fi.com/uncleriot";
 
     public AboutWindow()
@@ -26,13 +26,13 @@ public partial class AboutWindow : Window
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
     }
 
-    private void OnGitHub(object sender, RoutedEventArgs e) => Open(GitHubUrl);
-    private void OnHelp(object sender, RoutedEventArgs e) => Open(HelpUrl);
-    private void OnSupport(object sender, MouseButtonEventArgs e) => Open(SupportUrl);
+    private void OnGitHub(object sender, RoutedEventArgs e) => Open(this, GitHubUrl);
+    private void OnHelp(object sender, RoutedEventArgs e) => Open(this, HelpUrl);
+    private void OnSupport(object sender, MouseButtonEventArgs e) => Open(this, SupportUrl);
 
-    private void Open(string url)
+    internal static void Open(Window owner, string url)
     {
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (Win32Exception ex) { Ui.Warn(this, ex.Message); }
+        catch (Win32Exception ex) { Ui.Warn(owner, ex.Message); }
     }
 }

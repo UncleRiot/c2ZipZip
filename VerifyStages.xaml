@@ -1,0 +1,33 @@
+<UserControl x:Class="C2ZipZip.VerifyStages"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:C2ZipZip" Focusable="False">
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="150" /><ColumnDefinition Width="150" /></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Column="1" Text="{local:Loc JobTypeFull}" Margin="0,0,0,4" />
+        <TextBlock Grid.Column="2" Text="{local:Loc JobTypeIncremental}" Margin="0,0,0,4" />
+
+        <TextBlock Grid.Row="1" Text="{local:Loc StageHash}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,8,4" />
+        <CheckBox x:Name="FullHash" Grid.Row="1" Grid.Column="1" />
+        <CheckBox x:Name="IncrementalHash" Grid.Row="1" Grid.Column="2" />
+
+        <TextBlock Grid.Row="2" Text="{local:Loc StageCache}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,8,4" />
+        <CheckBox x:Name="FullCache" Grid.Row="2" Grid.Column="1" />
+        <CheckBox x:Name="IncrementalCache" Grid.Row="2" Grid.Column="2" />
+
+        <TextBlock Grid.Row="3" Text="{local:Loc StageDownload}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,8,4" />
+        <ComboBox x:Name="FullDownload" Grid.Row="3" Grid.Column="1" Margin="0,4,8,0">
+            <ComboBoxItem Content="{local:Loc DownloadOff}" />
+            <ComboBoxItem Content="{local:Loc DownloadSample}" />
+            <ComboBoxItem Content="{local:Loc DownloadAll}" />
+        </ComboBox>
+        <ComboBox x:Name="IncrementalDownload" Grid.Row="3" Grid.Column="2" Margin="0,4,0,0">
+            <ComboBoxItem Content="{local:Loc DownloadOff}" />
+            <ComboBoxItem Content="{local:Loc DownloadSample}" />
+            <ComboBoxItem Content="{local:Loc DownloadAll}" />
+        </ComboBox>
+    </Grid>
+</UserControl>

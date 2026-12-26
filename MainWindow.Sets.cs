@@ -13,7 +13,7 @@ public partial class MainWindow
     private StorageTarget? OpenStorage => _data.Storages.FirstOrDefault(s => s.Id == _openStorage);
     private List<SetRow> SelectedSets => Sets.SelectedItems.OfType<SetRow>().ToList();
 
-    private bool CanExpire => OpenStorage is not null && SelectedSets.Count > 0 && SelectedSets.All(r => !_runner.IsActive(r.Set.JobId));
+    private bool CanExpire => OpenStorage is not null && SelectedSets.Count > 0 && SelectedSets.All(r => !_runner.IsActive(r.Set.JobId) && !_runner.IsReading(r.Set.JobId));
     private bool CanShowContents => OpenStorage is not null && SelectedSets.Count == 1;
 
     private List<BackupSet> ReadSets(Guid storage)

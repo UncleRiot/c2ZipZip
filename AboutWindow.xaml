@@ -29,7 +29,7 @@
                 </Ellipse.Fill>
             </Ellipse>
             <StackPanel Grid.Column="1">
-                <TextBlock Text="{local:Loc AppName}" FontWeight="Bold" />
+                <TextBlock Text="{local:Loc AppTitle}" FontWeight="Bold" TextWrapping="Wrap" />
                 <TextBlock Text="{local:Loc AboutDescription}" TextWrapping="Wrap" Margin="0,4,0,0" />
                 <TextBlock x:Name="CopyrightText" Margin="0,8,0,0" />
                 <TextBlock x:Name="VersionText" Margin="0,4,0,0" />

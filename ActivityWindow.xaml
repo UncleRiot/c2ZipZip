@@ -40,7 +40,7 @@
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal">
                                         <Image Source="{Binding StatusIcon}" Width="16" Height="16" Margin="0,0,5,0" />
-                                        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

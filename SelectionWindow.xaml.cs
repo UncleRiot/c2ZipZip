@@ -29,6 +29,25 @@ public partial class SelectionWindow : Window
         if (at is not null) Loaded += async (_, _) => await ShowFolderAsync(at);
     }
 
+    /// <summary>The same window for a selection list: with a name, working on a copy.</summary>
+    public SelectionWindow(SelectionProfile profile, ProfileLibrary profiles) : this(JsonStore<SelectionProfile>.Clone(profile), profiles, asList: true) { }
+
+    private SelectionWindow(SelectionProfile copy, ProfileLibrary profiles, bool asList) : this(copy.Rules, profiles)
+    {
+        Profile = copy;
+        Title = L.Text("Profile");
+        NamePanel.Visibility = Visibility.Visible;
+        SaveListButton.Visibility = Visibility.Collapsed;
+        NameBox.Text = copy.Name;
+        Rules.ExportName = () => NameBox.Text;
+        Rules.IsTemplate = true;
+        Rules.Show();
+        NameBox.Focus();
+    }
+
+    /// <summary>The edited list; null when a job is edited.</summary>
+    public SelectionProfile? Profile { get; }
+
     // Unfolds the tree down to the folder; a file or a missing folder ends at the one above.
     private async Task ShowFolderAsync(string path)
     {
@@ -87,24 +106,21 @@ public partial class SelectionWindow : Window
         if (e.OriginalSource == Tabs && DetailsTab.IsSelected) Rules.Show();
     }
 
-    // ANCHOR SELECTION_PROFILES: profile rules are copied into the job.
     private void OnAddProfiles(object sender, RoutedEventArgs e)
     {
-        var dialog = new ProfilesWindow(_profiles, pick: true) { Owner = this };
-        if (dialog.ShowDialog() != true) return;
-        foreach (var profile in dialog.Ticked) Selection.Merge(_rules, profile.Rules);
+        if (!_profiles.AddTo(_rules, this)) return;
         Rules.Show();
         RefreshTree();
     }
 
-    // Starts with the exclusions of this job; anything can be removed or added before saving.
+    // Starts with the whole selection of this job; anything can be removed or added before saving.
     private void OnSaveProfile(object sender, RoutedEventArgs e)
     {
         var start = new SelectionProfile();
-        Selection.Merge(start.Rules, _rules.Where(r => r.Kind == RuleKind.Exclude));
-        var dialog = new ProfileWindow(start, _profiles) { Owner = this };
+        Selection.Merge(start.Rules, _rules);
+        var dialog = new SelectionWindow(start, _profiles) { Owner = this };
         if (dialog.ShowDialog() != true) return;
-        _profiles.Items.Add(dialog.Profile);
+        _profiles.Items.Add(dialog.Profile!);
         _profiles.Save();
     }
 
@@ -113,5 +129,17 @@ public partial class SelectionWindow : Window
         foreach (var drive in _drives) drive.Refresh();
     }
 
-    private void OnOk(object sender, RoutedEventArgs e) => DialogResult = true;
+    private void OnOk(object sender, RoutedEventArgs e)
+    {
+        if (Profile is not null)
+        {
+            string name = NameBox.Text.Trim();
+            string? error = name.Length == 0 ? "ErrorNameMissing"
+                : _profiles.NameUsed(name, Profile.Id) ? "ErrorNameUsed"
+                : Profile.Rules.Count == 0 ? "ErrorProfileEmpty" : null;
+            if (error is not null) { Ui.Warn(this, L.Text(error)); return; }
+            Profile.Name = name;
+        }
+        DialogResult = true;
+    }
 }

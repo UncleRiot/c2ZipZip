@@ -73,6 +73,39 @@
         </Setter>
     </Style>
 
+    <!-- ANCHOR CALENDAR_DAY: number with a bar in the colour of its worst run (Tag); the chosen day is framed. -->
+    <Style x:Key="CalendarDay" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="Tag" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Back" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="2" Margin="1">
+                        <StackPanel VerticalAlignment="Center">
+                            <ContentPresenter HorizontalAlignment="Center" />
+                            <Border Background="{TemplateBinding Tag}" Width="26" Height="5" CornerRadius="2" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource RowSelectedBrush}" />
+                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource HoverBorderBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource HoverBorderBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Flat button with blue hover frame: ribbon and application menu. -->
     <Style x:Key="FlatButton" TargetType="ButtonBase">
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -206,17 +239,27 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Rows with a run result: failed red, warnings orange. -->
+    <!-- ANCHOR STATUS_COLORS: rows with a run result: failed red, canceled orange. With warnings the run is complete, so only the status is orange. -->
     <Style x:Key="StatusTableRow" TargetType="DataGridRow" BasedOn="{StaticResource TableRow}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding StatusKey}" Value="Failed"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></DataTrigger>
-            <DataTrigger Binding="{Binding StatusKey}" Value="Warnings"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
             <DataTrigger Binding="{Binding StatusKey}" Value="Canceled"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="StatusText" TargetType="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding StatusKey}" Value="Warnings"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
         </Style.Triggers>
     </Style>
 
     <!-- A job whose last backup is too old is red, whatever its last status was. -->
     <Style x:Key="JobTableRow" TargetType="DataGridRow" BasedOn="{StaticResource StatusTableRow}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Overdue}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="JobStatusText" TargetType="TextBlock" BasedOn="{StaticResource StatusText}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding Overdue}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></DataTrigger>
         </Style.Triggers>

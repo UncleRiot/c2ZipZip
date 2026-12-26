@@ -8,6 +8,8 @@ namespace C2ZipZip;
 public sealed class AppCommand(string textKey, string iconKey, Action? execute = null, Func<bool>? canExecute = null) : ICommand
 {
     public string TextKey => textKey;
+    /// <summary>For menus, where no group caption explains the short text.</summary>
+    public string? MenuTextKey { get; init; }
     public ImageSource Icon => (ImageSource)System.Windows.Application.Current.FindResource(iconKey);
     // Commands without an action are not implemented yet and stay greyed out.
     public bool CanExecute(object? parameter) => execute is not null && (canExecute?.Invoke() ?? true);
@@ -16,4 +18,5 @@ public sealed class AppCommand(string textKey, string iconKey, Action? execute =
     public void Refresh() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 }
 
+// An empty CaptionKey is fine for groups that only appear in a menu.
 public sealed record RibbonGroup(string CaptionKey, IReadOnlyList<AppCommand> Commands);

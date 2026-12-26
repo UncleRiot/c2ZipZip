@@ -23,8 +23,12 @@ public abstract class Row : INotifyPropertyChanged
 }
 
 /// <summary>A job, or below it its full or incremental part.</summary>
-public sealed class JobRow(JobDefinition job, RunType? type, StorageTarget? storage, bool expanded, JobRunner runner, AppSettings settings, UploadTask? upload = null) : Row
+public sealed class JobRow(JobDefinition job, RunType? type, StorageTarget? storage, bool expanded, JobRunner runner, AppSettings settings, UploadTask? upload = null,
+    Func<(RunStatus Status, string Text)?>? gate = null) : Row
 {
+    // ANCHOR GREEN_GATE: the job itself is green only with a confirmed upload and a passed verify.
+    private (RunStatus Status, string Text)? Gate => !Running && !runner.IsQueued(job.Id) && Upload is null ? gate?.Invoke() : null;
+
     public JobDefinition Job => job;
     public RunType? Type => type;
     public StorageTarget? Target => storage;
@@ -32,7 +36,7 @@ public sealed class JobRow(JobDefinition job, RunType? type, StorageTarget? stor
     public string Expander => expanded ? "▾" : "▸";
     public Visibility ExpanderVisibility => IsParent ? Visibility.Visible : Visibility.Hidden;
     public Thickness Indent => new(IsParent ? 0 : 18, 0, 0, 0);
-    public string Name => IsParent ? job.Name : $"{job.Name}-{L.Text(type.ToString()!)}";
+    public string Name => type is { } part ? job.PartName(part) : job.Name;
     public ImageSource Icon => Images.Get(type switch { null => "IconJob", RunType.Full => "IconFull", _ => "IconIncremental" });
     public string Storage => storage?.Name ?? "—";
     public ImageSource? StorageIcon => Images.Symbol(storage);
@@ -47,16 +51,21 @@ public sealed class JobRow(JobDefinition job, RunType? type, StorageTarget? stor
 
     /// <summary>Drives the row colour; null while waiting or never run.</summary>
     public RunStatus? StatusKey => Running ? RunStatus.Running : runner.IsQueued(job.Id) ? null
-        : Upload is { } task ? (task.State is UploadState.Missing or UploadState.Failed ? RunStatus.Failed : RunStatus.Running) : Run?.Status;
+        : Upload is { } task ? (task.State is UploadState.Missing or UploadState.Failed ? RunStatus.Failed : RunStatus.Running) : Gate?.Status ?? Run?.Status;
     public ImageSource? StatusIcon => runner.IsQueued(job.Id) && !Running ? Images.Get("IconStatusQueued") : Images.Status(StatusKey);
     public string State => Running ? L.Text("JobStateRunning") : runner.IsQueued(job.Id) ? L.Text("JobStateQueued")
         : Upload is { } task ? L.Text("UploadState" + task.State) : IsParent ? "" : L.Text("JobStateReady");
     public string Status =>
-        Running && runner.Current!.Record.Percent is { } percent ? $"{L.Text("StatusRunning")} – {percent:0} %"
-        : Running ? L.Text("StatusRunning")
-        : Upload is { } task ? Texts.Upload(task)
-        : Run is { } run ? L.Text("Status" + run.Status) : IsParent ? "" : L.Text("JobStatusNever");
-    public string Bytes => Run is { } run ? Ui.Size(run.Bytes) : "";
+        Running ? L.Text("StatusRunning")
+        : Upload is { } task ? Texts.UploadStatus(task)
+        : Gate is { } open ? open.Text : Run is { } run ? L.Text("Status" + run.Status) : IsParent ? "" : L.Text("JobStatusNever");
+    public string Rate => Running ? Texts.Speed(runner.Current!.Record.Rate) : Upload is { } task ? Texts.Speed(task.BytesPerSecond) : "";
+    // ANCHOR ROW_PROGRESS: what is done, how far that is, and the whole; all but the whole only while something runs.
+    public string Processed => Running ? Ui.Size(runner.Current!.Record.Bytes) : Upload is { } task ? Ui.Size(task.DoneBytes) : "";
+    public string Percent => Running ? runner.Current!.Record.Percent is { } percent ? $"{percent:0} %" : ""
+        : Upload is { Running: false } task ? $"{task.Percent} %" : "";
+    public string Bytes => Running ? runner.Current!.Record.TotalBytes is { } total ? Ui.Size(total) : ""
+        : Upload is { } task ? Ui.Size(task.TotalBytes) : Run is { } run ? Ui.Size(run.Bytes) : "";
     public string Started => Run?.Started.ToString("g") ?? "";
     public string Schedule => IsParent ? "" : L.Text("ScheduleNone");
     private DateTime? Backup => runner.LastBackup(job.Id, type);
@@ -72,15 +81,15 @@ public sealed class JobRow(JobDefinition job, RunType? type, StorageTarget? stor
 public class HistoryRow(RunRecord record, StorageTarget? target = null) : Row
 {
     public RunRecord Record => record;
-    public virtual string Name => $"{record.JobName}-{L.Text(record.Type.ToString())}";
-    public virtual ImageSource Icon => Images.Get(record.Type == RunType.Full ? "IconFull" : "IconIncremental");
+    public virtual string Name => record.Verify ? record.JobName : record.Name.Length > 0 ? record.Name : JobDefinition.AutoPartName(record.JobName, record.Type);
+    public virtual ImageSource Icon => Images.Get(record.Restore is not null ? "IconRestore" : record.Verify ? "IconVerify" : record.Type == RunType.Full ? "IconFull" : "IconIncremental");
     public string Storage => record.StorageName;
     public ImageSource? StorageIcon => Images.Symbol(target);
-    public virtual string JobType => L.Text("JobType" + record.Type);
+    public virtual string JobType => L.Text(record.TypeKey);
     public virtual RunStatus StatusKey => record.Status;
     public virtual ImageSource? StatusIcon => Images.Status(record.Status);
-    public virtual string Status => L.Text("Status" + record.Status);
-    public virtual string Percent => record.Percent is { } percent ? $"{percent:0} %" : "";
+    public virtual string Status => L.Text((record.Verify ? "VerifyRecord" : "Status") + record.Status);
+    public virtual string Percent => !record.Verify && record.Percent is { } percent ? $"{percent:0} %" : "";
     public virtual DateTime Started => record.Started;
     public virtual DateTime Sort => record.Ended ?? DateTime.MaxValue;
     public virtual string StartText => record.Started.ToString("g");
@@ -89,17 +98,81 @@ public class HistoryRow(RunRecord record, StorageTarget? target = null) : Row
     public virtual string Bytes => Ui.Size(record.Bytes);
     public virtual string Rate => record.Rate > 0 ? Ui.Size((long)record.Rate) + "/s" : "";
     public virtual string Selections => record.Selections;
-    public virtual string Method => L.Text("Compression" + record.Compression);
+    public virtual string Method => record.Verify || record.Restore is not null ? "" : L.Text("Compression" + record.Compression);
+}
+
+/// <summary>A restore on hold, waiting or running. Same columns as <see cref="JobRow"/>.</summary>
+public sealed class RestoreRow(RestoreJob restore, StorageTarget? storage, JobRunner runner) : Row
+{
+    private RunRecord? Live => runner.IsRunning(restore.Id) ? runner.Current?.Record : null;
+
+    public RestoreJob Restore => restore;
+    public StorageTarget? Target => storage;
+    public string Expander => "";
+    public Visibility ExpanderVisibility => Visibility.Hidden;
+    public Thickness Indent => new(0);
+    public string Name => restore.Name;
+    public ImageSource Icon => Images.Get("IconRestore");
+    public string Storage => storage?.Name ?? "—";
+    public ImageSource? StorageIcon => Images.Symbol(storage);
+    public string JobType => L.Text("JobTypeRestore");
+    public string State => L.Text(Live is not null ? "JobStateRunning" : runner.IsQueued(restore.Id) ? "JobStateQueued" : "JobStateHeld");
+    public RunStatus? StatusKey => Live is not null ? RunStatus.Running : null;
+    public ImageSource? StatusIcon => Live is not null ? Images.Status(RunStatus.Running) : Images.Get(runner.IsQueued(restore.Id) ? "IconStatusQueued" : "IconStatusHeld");
+    public string Status => Live is not null ? L.Text("StatusRunning") : State;
+    public string Processed => Live is { } live ? Ui.Size(live.Bytes) : "";
+    public string Percent => Live?.Percent is { } percent ? $"{percent:0} %" : "";
+    public string Rate => Live is { } live ? Texts.Speed(live.Rate) : "";
+    public string Bytes => Live?.TotalBytes is { } total ? Ui.Size(total) : "";
+    public string Started => Live?.Started.ToString("g") ?? "";
+    public string Schedule => L.Text("ScheduleNone");
+    public string Selections => restore.Selections();
+    public string Retention => "";
+    public string LastBackup => "";
+    public DateTime LastBackupTime => DateTime.MinValue;
+    public bool Overdue => false;
+}
+
+/// <summary>Below a job: a verify job. Same columns as <see cref="JobRow"/>.</summary>
+public sealed class VerifyRow(VerifyJob verify, VerifyState state, StorageTarget? storage, Func<VerifyLive?> live) : Row
+{
+    public VerifyJob Verify => verify;
+    public string Expander => "";
+    public Visibility ExpanderVisibility => Visibility.Hidden;
+    public Thickness Indent => new(18, 0, 0, 0);
+    public string Name => verify.Name;
+    public ImageSource Icon => Images.Get("IconVerify");
+    public string Storage => storage?.Name ?? "—";
+    public ImageSource? StorageIcon => Images.Symbol(storage);
+    public string JobType => L.Text("JobTypeVerify");
+    public string State => L.Text(live() is not null ? "JobStateRunning" : state.Status == VerifyStatus.Pending ? "JobStateQueued" : "JobStateReady");
+    public RunStatus? StatusKey => live() is not null ? RunStatus.Running : state.Status switch
+    {
+        VerifyStatus.Passed => RunStatus.Success, VerifyStatus.Failed => RunStatus.Failed, VerifyStatus.Unchecked => RunStatus.Warnings, _ => null
+    };
+    public ImageSource? StatusIcon => live() is null && state.Status == VerifyStatus.Pending ? Images.Get("IconStatusQueued") : Images.Status(StatusKey);
+    public string Status => live() is not null ? L.Text("StatusRunning") : L.Text("VerifyStatus" + state.Status);
+    public string Processed => live() is { } running ? Ui.Size(running.DoneBytes) : "";
+    public string Percent => live() is { } running ? $"{running.Percent} %" : "";
+    public string Rate => "";
+    public string Bytes => live() is { } running ? Ui.Size(running.TotalBytes) : "";
+    public string Started => state.At?.ToString("g") ?? "";
+    public string Schedule => verify.AfterBackup ? L.Text("VerifyAfterBackup") : L.Text("ScheduleNone");
+    public string Selections => "";
+    public string Retention => "";
+    public string LastBackup => "";
+    public DateTime LastBackupTime => DateTime.MinValue;
+    public bool Overdue => false;
 }
 
 /// <summary>Below a job: what rcloneWinLE is still uploading. Same columns as <see cref="JobRow"/>.</summary>
-public sealed class UploadRow(UploadTask task, StorageTarget? storage) : Row
+public sealed class UploadRow(UploadTask task, StorageTarget? storage, string name) : Row
 {
     public UploadTask Task => task;
     public string Expander => "";
     public Visibility ExpanderVisibility => Visibility.Hidden;
     public Thickness Indent => new(18, 0, 0, 0);
-    public string Name => $"{task.JobName} – {L.Text("Upload")}";
+    public string Name => name;
     public ImageSource Icon => Images.Get(task.State == UploadState.Missing ? "IconCloudError" : "IconCloudUpload");
     public string Storage => task.StorageName;
     public ImageSource? StorageIcon => Images.Symbol(storage);
@@ -107,8 +180,11 @@ public sealed class UploadRow(UploadTask task, StorageTarget? storage) : Row
     public string State => L.Text("UploadState" + task.State);
     public RunStatus StatusKey => task.State is UploadState.Missing or UploadState.Failed ? RunStatus.Failed : RunStatus.Running;
     public ImageSource? StatusIcon => Images.Status(StatusKey);
-    public string Status => Texts.Upload(task);
-    public string Bytes => Ui.Size(task.DoneBytes);
+    public string Status => Texts.UploadStatus(task);
+    public string Processed => Ui.Size(task.DoneBytes);
+    public string Percent => task.Running ? "" : $"{task.Percent} %";
+    public string Rate => Texts.Speed(task.BytesPerSecond);
+    public string Bytes => Ui.Size(task.TotalBytes);
     public string Started => task.Started.LocalDateTime.ToString("g");
     public string Schedule => "";
     public string Selections => "";
@@ -122,7 +198,7 @@ public sealed class UploadHistoryRow(UploadTask task, RunRecord? run, StorageTar
 {
     public UploadTask Task => task;
     private DateTimeOffset? Ended => task.Ended;
-    public override string Name => $"{task.JobName} – {L.Text("Upload")}";
+    public override string Name => task.Name.Length > 0 ? task.Name : JobDefinition.AutoUploadName(task.JobName);
     public override ImageSource Icon => Images.Get("IconCloudIdle");
     public override string JobType => L.Text("Upload");
     public override RunStatus StatusKey => RunStatus.Success;
@@ -171,7 +247,7 @@ public sealed class StorageRow(StorageTarget target, JobRunner runner) : Row
     {
         get
         {
-            var rates = runner.History.Where(r => r.StorageId == target.Id && r.Status != RunStatus.Running && r.Rate > 0).Select(r => r.Rate).ToList();
+            var rates = runner.History.Where(r => !r.Verify && r.Restore is null && r.StorageId == target.Id && r.Status != RunStatus.Running && r.Rate > 0).Select(r => r.Rate).ToList();
             return rates.Count == 0 ? "" : Ui.Size((long)rates.Average()) + "/s";
         }
     }
@@ -206,6 +282,12 @@ public sealed class SetRow(BackupSet set) : Row
 // ANCHOR SYNC_TEXT: what rcloneWinLE reports, in words; used for the symbol hint and the live window.
 internal static class Texts
 {
+    // ANCHOR ROW_STATUS: a status cell names the state only; amounts, percent and speed have their own columns.
+    public static string UploadStatus(UploadTask task) => task.State == UploadState.Missing
+        ? $"{L.Text("UploadState" + task.State)}: {task.MissingFiles:N0}" : L.Text("UploadState" + task.State);
+
+    public static string Speed(double? bytes) => bytes is > 0 and var rate ? Ui.Size((long)rate) + "/s" : "";
+
     public static string Upload(UploadTask task)
     {
         string text = L.Text("UploadState" + task.State);
@@ -214,6 +296,24 @@ internal static class Texts
         if (task.Running) return $"{text} – {L.Text("UploadSoFar", Ui.Size(task.DoneBytes), Ui.Size(task.TotalBytes))}";
         return $"{text} – {task.Percent} %"
             + (task.BytesPerSecond is > 0 and var rate ? " · " + Ui.Size(rate) + "/s" : "");
+    }
+
+    public static string Verify(DateTime at, VerifyLine line) =>
+        $"{at:T}  {line.Item.Folder}\\{line.Item.Name.Replace('/', '\\')}  ·  {Ui.Size(line.Item.Size)}  ·  {L.Text("VerifyResult" + line.Result)}"
+        + line.Error switch
+        {
+            null => "",
+            "needsUpdate" or "cache" or "noRclone" or "unreachable" or "notConnected" or "offline" or "rclone" or "download" => $" ({L.Text("VerifyError_" + line.Error)})",
+            var other => $" ({other})",
+        }
+        + Steps(line);
+
+    // What each chosen level found, so the result can be followed.
+    private static string Steps(VerifyLine line)
+    {
+        var steps = new (string Name, string? Outcome)[] { ("StepHash", line.HashStep), ("StepCache", line.CacheStep), ("StepDownload", line.DownloadStep) }
+            .Where(s => s.Outcome is not null).Select(s => $"{L.Text(s.Name)}: {L.Text("Step_" + s.Outcome)}").ToList();
+        return steps.Count == 0 ? "" : $"  [{string.Join(" · ", steps)}]";
     }
 
     public static string Sync(StorageSync sync)

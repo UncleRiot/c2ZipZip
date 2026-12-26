@@ -155,8 +155,19 @@ public static class Selection
         var oldPaths = Paths(before);
         var newPaths = Paths(now);
         return newPaths.Any(r => r.Kind == RuleKind.Include && !IsIncluded(oldPaths, r.Path))
-            || oldPaths.Any(r => r.Kind != RuleKind.Include && IsIncluded(newPaths, r.Path))
-            || before.Where(r => IsPattern(r.Path)).Any(old => !now.Any(r => r.Path.Equals(old.Path, Ignore)));
+            || oldPaths.Any(r => r.Kind != RuleKind.Include && IsIncluded(newPaths, r.Path) && IsIncluded(now, r.Path, isFolder: true))
+            // A condensed pattern still leaves out what the longer one did; one without a selected folder left out nothing.
+            || before.Where(r => IsPattern(r.Path) && (!IsAbsolute(r.Path) || Touches(r.Path, newPaths))).Any(old => !now.Any(r => r.Path.Equals(old.Path, Ignore) || r.Kind != RuleKind.Include && (Generalizes(r.Path, old.Path)
+                || r.Path.StartsWith('\\') && !IsAbsolute(r.Path) && newPaths.Any(p => p.Kind == RuleKind.Include && old.Path.Equals(p.Path.TrimEnd('\\') + r.Path, Ignore)))));
+    }
+
+    // The full path or pattern can hit something in, or above, a selected folder.
+    private static bool Touches(string text, IEnumerable<SelectionRule> rules)
+    {
+        int wild = text.IndexOfAny(['*', '?']);
+        string folder = wild < 0 ? text.TrimEnd('\\') : text[..Math.Max(0, text.LastIndexOf('\\', wild))];
+        return rules.Where(r => r.Kind == RuleKind.Include && !IsPattern(r.Path)).Select(r => r.Path.TrimEnd('\\'))
+            .Any(s => s.Equals(folder, Ignore) || IsBelow(folder, s) || IsBelow(s, folder));
     }
 
     /// <summary>The selected folders and files to walk; one below another is reached through it.</summary>
@@ -169,8 +180,166 @@ public static class Selection
     /// <summary>Adds rules that are not there yet. Existing rules of the same text win.</summary>
     public static void Merge(List<SelectionRule> rules, IEnumerable<SelectionRule> more)
     {
+        // "C:\x\" and "C:\x" are the same folder.
+        var known = rules.Select(r => Normalize(r.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var rule in more)
-            if (!rules.Any(r => r.Path.Equals(rule.Path, Ignore))) rules.Add(new SelectionRule { Path = rule.Path, Kind = rule.Kind });
+            if (known.Add(Normalize(rule.Path))) rules.Add(new SelectionRule { Path = rule.Path, Kind = rule.Kind });
+    }
+
+    // ANCHOR COMBINE_LISTS: several selection lists in one job. What one list selects is backed up, even if another
+    // leaves the folder out. Patterns are taken over once, as they were written, and count for the whole job.
+    /// <returns>Patterns that also reach folders of another list which does not have them.</returns>
+    public static List<string> Combine(List<SelectionRule> rules, IEnumerable<IReadOnlyCollection<SelectionRule>> lists)
+    {
+        var all = lists.Prepend(rules.ToList()).ToList();
+        var groups = all.Where(l => Sources(l).Count > 0).ToList();
+        var general = all.Except(groups).SelectMany(l => l).ToList();
+        if (groups.Count < 2)
+        {
+            foreach (var list in all.Skip(1)) Merge(rules, list);
+            return [];
+        }
+
+        static bool Has(IEnumerable<SelectionRule> list, string text) => list.Any(r => r.Path.Equals(text, Ignore));
+        // The same text means the same only if it does not depend on where the list begins.
+        var starts = groups.SelectMany(Sources).ToList();
+        bool Same(IReadOnlyCollection<SelectionRule> list, string text) => Has(list, text)
+            && (text.StartsWith(@"*\", StringComparison.Ordinal) || !text.TrimEnd('\\').Contains('\\') || IsAbsolute(text))
+            && !Sources(list).Any(s => Hits([text], starts.Where(o => IsBelow(s, o)).Select(o => o.TrimEnd('\\').Length).ToList(), s, false));
+
+        rules.Clear();
+        var paths = groups.SelectMany(g => g).Select(r => r.Path).Where(p => !IsPattern(p));
+        // "\cache\" counts from every selected folder, so then none may be left out as already selected.
+        bool anchored = groups.SelectMany(g => g).Any(r => IsPattern(r.Path) && !IsAbsolute(r.Path) && !r.Path.StartsWith(@"*\", StringComparison.Ordinal) && r.Path.TrimEnd('\\').Contains('\\'));
+        foreach (string path in paths.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p.Length))
+        {
+            var kinds = groups.Select(g => Own(g, path) ?? Inherited(g, path)).ToList();
+            var inherited = Inherited(rules, path);
+            var kind = kinds.Contains(RuleKind.Include) ? RuleKind.Include : kinds.Contains(RuleKind.Exclude) ? RuleKind.Exclude : RuleKind.Skip;
+            if (kind == RuleKind.Include && anchored && groups.Any(g => Own(g, path) == RuleKind.Include)
+                || kind != inherited && (kind != RuleKind.Skip || inherited is not null)) rules.Add(new SelectionRule { Path = path, Kind = kind });
+        }
+        Merge(rules, general);
+
+        var reaching = new List<string>();
+        foreach (var group in groups)
+            foreach (var rule in group.Where(r => IsPattern(r.Path) && !Has(general, r.Path)))
+            {
+                Merge(rules, [rule]);
+                // A full path with wildcards only counts below its fixed part.
+                string folder = IsAbsolute(rule.Path) ? rule.Path[..Math.Max(0, rule.Path.LastIndexOf('\\', rule.Path.IndexOfAny(['*', '?'])))] : "";
+                if (!reaching.Contains(rule.Path) && groups.Any(g => g != group && !Same(g, rule.Path)
+                    && Sources(g).Any(s => folder.Length == 0 || s.Equals(folder, Ignore) || IsBelow(s, folder) || IsBelow(folder, s)))) reaching.Add(rule.Path);
+            }
+        return reaching;
+    }
+
+    // ANCHOR CONDENSE: until 0.4.55 lists were combined by writing every pattern out for every folder,
+    // "*\bin\" as "C:\a\bin\" and "C:\a\*\bin\". This finds them again and puts one pattern in their place.
+    /// <param name="keepUnused">Keeps exclusions of folders that are not selected; a selection list may be meant for a job that selects them.</param>
+    /// <returns>The shorter rules, each pattern with the number of entries it stands for, and exclusions that had no effect.</returns>
+    public static (List<SelectionRule> Rules, List<(string Pattern, int Count)> Found, List<string> Unused) Condense(IReadOnlyCollection<SelectionRule> rules, bool keepUnused = false)
+    {
+        static bool Plain(string text) => text.AsSpan().IndexOfAny('*', '?') < 0;
+        var excluded = rules.Where(r => r.Kind == RuleKind.Exclude && IsAbsolute(r.Path)).ToList();
+        var texts = excluded.Select(r => r.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> folders = new(StringComparer.OrdinalIgnoreCase), rests = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string text in texts)
+        {
+            int at = text.IndexOf(@"\*\", StringComparison.Ordinal);
+            if (at <= 0 || !Plain(text[..at]) || text.Length == at + 3 || !texts.Contains(text[..(at + 1)] + text[(at + 3)..])) continue;
+            folders.Add(text[..at]);
+            rests.Add(text[(at + 3)..]);
+        }
+        var starts = rules.Where(r => r.Kind == RuleKind.Include && !IsPattern(r.Path)).Select(r => r.Path.TrimEnd('\\')).ToList();
+        // "*.tmp" was written out only once for each folder. Deeper down it belongs to a longer pattern.
+        bool IsStart(string folder) => folders.Contains(folder) || starts.Contains(folder, StringComparer.OrdinalIgnoreCase);
+        static (string Folder, string Name) Split(string text) => text.LastIndexOf('\\', Math.Max(0, text.TrimEnd('\\').Length - 1)) is > 0 and var at ? (text[..at], text[(at + 1)..]) : ("", text);
+        var names = texts.Select(Split).Where(t => t.Name.Length > 1 && t.Name[0] == '*' && t.Name[1] != '\\' && IsStart(t.Folder)).ToList();
+        var stars = names.GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1 || g.Any(t => folders.Contains(t.Folder)))
+            .Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // "\Claude\cache\" was written out once for each folder: the same rest below several of them, or below one if the pattern is there.
+        var present = rules.Where(r => r.Kind == RuleKind.Exclude && IsPattern(r.Path) && !IsAbsolute(r.Path)).Select(r => r.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var below = texts.SelectMany(t => starts.Where(s => IsBelow(t, s)).Select(s => t[(s.Length + 1)..])).GroupBy(t => t, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // What was selected in spite of an exclusion must stay selected.
+        var wanted = rules.Where(r => r.Kind == RuleKind.Include && !IsPattern(r.Path) && IsIncluded(rules, r.Path, isFolder: true)).Select(r => r.Path).ToList();
+        var allowed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        string? Allowed(string pattern)
+        {
+            if (!allowed.TryGetValue(pattern, out bool ok))
+                allowed[pattern] = ok = !wanted.Any(p => Hits([pattern], starts.Where(s => IsBelow(p, s)).Select(s => s.Length).ToList(), p, isFolder: true));
+            return ok ? pattern : null;
+        }
+
+        string? Find(string text)
+        {
+            if (Split(text) is var (folder, name) && stars.Contains(name) && IsStart(folder)) return name;
+            foreach (string start in folders)
+            {
+                if (!IsBelow(text, start)) continue;
+                string rest = text[(start.Length + 1)..];
+                if (rest.StartsWith(@"*\", StringComparison.Ordinal)) rest = rest[2..];
+                if (rests.Contains(rest)) return @"*\" + rest;
+            }
+            foreach (string start in starts)
+            {
+                if (!IsBelow(text, start)) continue;
+                string rest = text[(start.Length + 1)..];
+                if (present.Contains(@"*\" + rest)) return @"*\" + rest;
+                if (rest.TrimEnd('\\').Contains('\\') && present.Contains(rest)) return rest;
+                if (below.Contains(rest) || present.Contains('\\' + rest)) return '\\' + rest;
+            }
+            return null;
+        }
+        string? Pattern(string text) => Find(text) is { } pattern ? Allowed(pattern) : null;
+        var replaced = excluded.Select(r => (Rule: r, Pattern: Pattern(r.Path))).Where(r => r.Pattern is not null).ToList();
+        var result = rules.Except(replaced.Select(r => r.Rule)).ToList();
+        var found = replaced.GroupBy(r => r.Pattern!, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.Count())).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
+        Merge(result, found.Select(f => new SelectionRule { Path = f.Key, Kind = RuleKind.Exclude }));
+
+        // Left over from a folder that is no longer selected. Without any folder the rules are a general list.
+        var unused = keepUnused || starts.Count == 0 ? [] : result.Where(r => r.Kind != RuleKind.Include && IsAbsolute(r.Path) && !Touches(r.Path, rules)).ToList();
+        return (result.Except(unused).ToList(), found, unused.Select(r => r.Path).OrderBy(p => p, StringComparer.CurrentCultureIgnoreCase).ToList());
+    }
+
+    // The pattern says the same as the full one, for every folder.
+    private static bool Generalizes(string pattern, string full) => IsAbsolute(full) && pattern.Length > 1 && pattern[0] == '*'
+        && (pattern[1] == '\\' ? full.EndsWith(pattern[1..], Ignore) : !pattern.TrimEnd('\\').Contains('\\') && full.EndsWith('\\' + pattern, Ignore));
+
+    // ANCHOR SELECTION_FILE: a selection as plain text, one entry per line. Without a heading the lines are exclusions.
+    public static string ToText(IReadOnlyCollection<SelectionRule> rules)
+    {
+        var parts = rules.GroupBy(r => r.Kind).OrderBy(g => g.Key)
+            .Select(g => (g.Key, Lines: g.Select(r => r.Path).OrderBy(IsPattern).ThenBy(p => p, StringComparer.CurrentCultureIgnoreCase))).ToList();
+        if (parts is [(RuleKind.Exclude, var only)]) return string.Join("\r\n", only) + "\r\n";
+        return string.Join("\r\n", parts.Select(p => $"[{p.Key}]\r\n{string.Join("\r\n", p.Lines)}\r\n"));
+    }
+
+    /// <summary>With a byte order mark, as UTF-8, or in the old Windows encoding if it is not valid UTF-8.</summary>
+    public static string Decode(byte[] file)
+    {
+        using var reader = new StreamReader(new MemoryStream(file), new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true));
+        try { return reader.ReadToEnd(); }
+        catch (System.Text.DecoderFallbackException) { return System.Text.Encoding.Latin1.GetString(file); }
+    }
+
+    /// <returns>The first line that cannot be used, or null.</returns>
+    public static string? FromText(string text, out List<SelectionRule> rules)
+    {
+        rules = [];
+        var all = new List<SelectionRule>();
+        var kind = RuleKind.Exclude;
+        foreach (string line in text.Split('\n').Select(l => l.Trim()))
+        {
+            if (line.Length > 2 && line[0] == '[' && line[^1] == ']' && Enum.GetNames<RuleKind>().FirstOrDefault(n => n.Equals(line[1..^1], Ignore)) is { } name) { kind = Enum.Parse<RuleKind>(name); continue; }
+            if (!TryParse(line, kind, out var parsed)) return line;
+            all.AddRange(parsed);
+        }
+        Merge(rules, all);
+        return null;
     }
 
     /// <summary>Turns typed or pasted text into rules, one per line. Empty lines are ignored.</summary>

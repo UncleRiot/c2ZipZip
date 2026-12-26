@@ -21,6 +21,7 @@
     <SolidColorBrush x:Key="HoverBrush" Color="#2F4F70" />
     <SolidColorBrush x:Key="HoverBorderBrush" Color="#4C91D6" />
     <SolidColorBrush x:Key="InfoBrush" Color="#7FB2F0" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#3FAE5A" />
     <SolidColorBrush x:Key="WarningBrush" Color="#F2A93B" />
     <SolidColorBrush x:Key="ErrorBrush" Color="#FF6B6B" />
     <SolidColorBrush x:Key="PopupBgBrush" Color="#26272B" />

@@ -11,7 +11,7 @@ public partial class MainWindow
     private readonly HashSet<Guid> _expanded = [];
 
     private JobRow? SelectedJob => Jobs.SelectedItem as JobRow;
-    private ProfileLibrary Profiles => new(_data.Profiles, SaveData);
+    private ProfileLibrary Profiles => new(_data.Profiles, _data.Jobs, SaveData);
 
     private void ShowProfiles() => new ProfilesWindow(Profiles, pick: false) { Owner = this }.ShowDialog();
     private StorageRow? SelectedStorage => Storages.SelectedItem as StorageRow;
@@ -19,7 +19,10 @@ public partial class MainWindow
     private void ShowJobs()
     {
         var selected = SelectedJob is { } row ? (row.Job.Id, row.Name) : default;
+        var selectedVerify = SelectedVerify?.Verify;
+        var selectedRestore = SelectedRestore?.Restore;
         var rows = new List<Row>();
+        rows.AddRange(_data.Restores.Select(r => new RestoreRow(r, _data.Storages.FirstOrDefault(s => s.Id == r.StorageId), _runner)));
         foreach (var job in _data.Jobs.OrderBy(j => j.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             var storage = _data.Storages.FirstOrDefault(s => s.Id == job.StorageId);
@@ -27,14 +30,16 @@ public partial class MainWindow
             // Missing files first, so a collapsed job does not hide them.
             var uploads = _uploads.Where(u => u.JobId == job.Id && !u.Complete).ToList();
             rows.Add(new JobRow(job, null, storage, expanded, _runner, _settings,
-                uploads.FirstOrDefault(u => u.MissingFiles > 0) ?? uploads.LastOrDefault()));
+                uploads.FirstOrDefault(u => u.MissingFiles > 0) ?? uploads.LastOrDefault(), () => Gate(job.Id)));
             if (expanded) rows.AddRange([new JobRow(job, RunType.Full, storage, false, _runner, _settings), new JobRow(job, RunType.Incremental, storage, false, _runner, _settings)]);
-            if (expanded) rows.AddRange(uploads.Select(u => new UploadRow(u, storage)));
+            if (expanded) rows.AddRange(_data.Verifies.Where(v => v.JobId == job.Id).Select(v => new VerifyRow(v, StateOf(v), storage, () => _live?.Verify == v ? _live : null)));
+            if (expanded) rows.AddRange(uploads.Select(u => new UploadRow(u, storage, job.UploadTitle())));
         }
         Jobs.ItemsSource = rows;
-        Jobs.SelectedItem = rows.OfType<JobRow>().FirstOrDefault(r => (r.Job.Id, r.Name) == selected);
+        Jobs.SelectedItem = selectedRestore is not null ? rows.OfType<RestoreRow>().FirstOrDefault(r => r.Restore == selectedRestore) : selectedVerify is null ? rows.OfType<JobRow>().FirstOrDefault(r => (r.Job.Id, r.Name) == selected)
+            : rows.OfType<VerifyRow>().FirstOrDefault(r => r.Verify == selectedVerify);
         NoJobsHint.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        JobsTitle.Text = Ui.JobsTitle(_data.Jobs.Count);
+        JobsTitle.Text = Ui.JobsTitle(_data.Jobs.Count + _data.Restores.Count);
         RefreshCommands();
     }
 
@@ -54,14 +59,22 @@ public partial class MainWindow
 
     private void RefreshCommands()
     {
+        if (_storageGroups is null) return; // while the window is being built
         foreach (var command in _jobGroups.Concat(_historyGroups).Concat(_storageGroups).SelectMany(g => g.Commands)) command.Refresh();
     }
 
     private (JobDefinition, Action)? JobForLog(Guid id) =>
         _data.Jobs.FirstOrDefault(j => j.Id == id) is { } job ? (job, SaveData) : null;
 
-    private void SaveData()
+    private (string, IReadOnlyList<RunSet>) SetsForLog(RunRecord record)
     {
+        var storage = _data.Storages.FirstOrDefault(s => s.Id == record.StorageId);
+        string name = storage is null ? record.StorageName : $"{storage.Name} ({storage.Path})";
+        try { return (name, RunFiles.Chain(Path.Combine(AppFolders.Resolve(_folders.Catalog), record.JobId + ".db"), record.Started)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException) { Ui.Warn(this, ex.Message); return (name, []); }
+    }
+
+    private void SaveData()    {
         try { _dataStore.Save(_data); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Ui.Warn(this, L.Text("SaveFailed", ex.Message)); }
     }
@@ -72,9 +85,10 @@ public partial class MainWindow
         int number = 1;
         while (_data.Jobs.Any(j => j.Name == L.Text("NewJobName", number.ToString("00000")))) number++;
         var job = new JobDefinition { Name = L.Text("NewJobName", number.ToString("00000")), StorageId = _data.Storages[0].Id };
-        var dialog = new JobWindow(job, _data.Storages, _data.Jobs, Profiles, InfoFor(job)) { Owner = this };
+        var dialog = new JobWindow(job, _data.Storages, _data.Jobs, Profiles, InfoFor(job), "", _data.Verifies) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         _data.Jobs.Add(dialog.Job);
+        ApplyVerify(dialog.Job.Id, dialog.VerifyName, dialog.VerifyFull, dialog.VerifyIncremental, dialog.VerifyDisk);
         _expanded.Add(dialog.Job.Id);
         SaveData();
         ShowJobs();
@@ -82,10 +96,13 @@ public partial class MainWindow
 
     private void EditJob()
     {
+        if (SelectedRestore is { } restore) { OpenRestore(new(Settings: restore.Restore), restore.Restore); return; }
+        if (SelectedVerify is { } check) { EditVerify(check.Verify); return; }
         if (SelectedJob is not { } row) return;
-        var dialog = new JobWindow(row.Job, _data.Storages, _data.Jobs.Where(j => j != row.Job).ToList(), Profiles, InfoFor(row.Job)) { Owner = this };
+        var dialog = new JobWindow(row.Job, _data.Storages, _data.Jobs.Where(j => j != row.Job).ToList(), Profiles, InfoFor(row.Job), AutoVerify(row.Job.Id)?.Name, _data.Verifies) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         _data.Jobs[_data.Jobs.IndexOf(row.Job)] = dialog.Job;
+        ApplyVerify(dialog.Job.Id, dialog.VerifyName, dialog.VerifyFull, dialog.VerifyIncremental, dialog.VerifyDisk);
         SaveData();
         ShowJobs();
     }
@@ -99,23 +116,27 @@ public partial class MainWindow
         job.Name = L.Text("CopyName", row.Job.Name);
         for (int number = 2; _data.Jobs.Any(j => j.Name.Equals(job.Name, StringComparison.CurrentCultureIgnoreCase)); number++)
             job.Name = L.Text("CopyNameNumbered", row.Job.Name, number);
-        var dialog = new JobWindow(job, _data.Storages, _data.Jobs, Profiles, InfoFor(job)) { Owner = this };
+        var dialog = new JobWindow(job, _data.Storages, _data.Jobs, Profiles, InfoFor(job), AutoVerify(row.Job.Id) is null ? null : "", _data.Verifies) { Owner = this, VerifyDisk = AutoVerify(row.Job.Id)?.Disk ?? DiskCheck.Quick };
         if (dialog.ShowDialog() != true) return;
         _data.Jobs.Add(dialog.Job);
+        ApplyVerify(dialog.Job.Id, dialog.VerifyName, dialog.VerifyFull, dialog.VerifyIncremental, dialog.VerifyDisk);
         SaveData();
         ShowJobs();
     }
 
     private void DeleteJob()
     {
+        if (SelectedRestore is { } restore) { DeleteRestore(restore.Restore); return; }
+        if (SelectedVerify is { } check) { DeleteVerify(check.Verify); return; }
         if (SelectedJob is not { } row || !Ui.Confirm(this, L.Text("ConfirmDeleteJob", row.Job.Name))) return;
         _data.Jobs.Remove(row.Job);
+        foreach (var verify in _data.Verifies.Where(v => v.JobId == row.Job.Id).ToList()) RemoveVerify(verify);
         SaveData();
         ShowJobs();
     }
 
     private TargetInfo InfoFor(JobDefinition job) =>
-        new(AppFolders.Resolve(_folders.Catalog), _settings.FolderSeparator, _settings.NameScheme, _runner.IsActive(job.Id));
+        new(AppFolders.Resolve(_folders.Catalog), _settings.FolderSeparator, _settings.NameScheme, _runner.IsActive(job.Id) || _runner.IsReading(job.Id), IsCloud);
 
     private void AddStorage() => EditStorage(new StorageTarget(), isNew: true);
 
@@ -160,7 +181,8 @@ public partial class MainWindow
     private void RemoveStorage()
     {
         if (SelectedStorage is not { } row) return;
-        var users = _data.Jobs.Where(j => j.StorageId == row.Target.Id).Select(j => j.Name).ToList();
+        var users = _data.Jobs.Where(j => j.StorageId == row.Target.Id).Select(j => j.Name)
+            .Concat(_data.Restores.Where(r => r.StorageId == row.Target.Id).Select(r => r.Name)).ToList();
         if (users.Count > 0) { Ui.Warn(this, L.Text("StorageInUse", string.Join('\n', users))); return; }
         if (!Ui.Confirm(this, L.Text("ConfirmRemoveStorage", row.Name))) return;
         _data.Storages.Remove(row.Target);
@@ -190,6 +212,8 @@ public partial class MainWindow
     {
         if (!OnRow(e)) return;
         if (Jobs.SelectedItem is UploadRow upload) { ShowUpload(upload.Task); return; }
+        if (SelectedRestore is { } restore) { if (_runner.IsActive(restore.Restore.Id)) ShowActivity(restore.Restore.Id, restore.Name); else EditJob(); return; }
+        if (SelectedVerify is { } check) { if (_live?.Verify == check.Verify) ShowVerify(); else EditVerify(check.Verify); return; }
         if (SelectedJob is not { } row) return;
         if (_runner.IsActive(row.Job.Id)) ShowActivity(row.Job.Id, row.Job.Name);
         else EditJob();

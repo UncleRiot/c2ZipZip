@@ -26,7 +26,7 @@ public partial class MainWindow
     private void ChangeFolders(AppFolders next)
     {
         bool restart = !Same(next.Settings, _folders.Settings) || !Same(next.Catalog, _folders.Catalog) || !Same(next.Logs, _folders.Logs);
-        if (!restart && Same(next.SettingsBackup, _folders.SettingsBackup) && Same(next.Backups, _folders.Backups)) return;
+        if (!restart && Same(next.SettingsBackup, _folders.SettingsBackup) && Same(next.Backups, _folders.Backups) && Same(next.Staging, _folders.Staging)) return;
         try
         {
             if (restart) _folders.CopyTo(next);
@@ -39,6 +39,7 @@ public partial class MainWindow
         }
         _folders.SettingsBackup = next.SettingsBackup;
         _folders.Backups = next.Backups;
+        _folders.Staging = next.Staging;
         if (!restart) return;
         Ui.Warn(this, L.Text("RestartForFolders"));
         Restart();

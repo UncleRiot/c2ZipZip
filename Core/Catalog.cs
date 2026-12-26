@@ -4,6 +4,9 @@ namespace C2ZipZip.Core;
 
 public sealed record FileState(long Size, long ModifiedTicks);
 
+/// <summary>Where a file lies in the backup. Stored: its path in the run folder, or the ZIPs it is spread over, split by '|'.</summary>
+public sealed record StoredFile(long Run, string Path, FileState State, string Sha256, string Stored, string Entry, int Parts);
+
 /// <summary>A run as the catalog knows it. Folder is relative to the storage root.</summary>
 public sealed record CatalogRun(long Id, RunType Type, long Chain, DateTime Started, DateTime? Ended, RunStatus Status, string Folder, Guid StorageId)
 {
@@ -87,6 +90,19 @@ public sealed class Catalog : IDisposable
         Run("INSERT INTO files VALUES($0,$1,$2,$3,$4,$5,$6,$7)", run, path, state.Size, state.ModifiedTicks, sha256, stored, entry, parts);
 
     public void AddZip(long run, string name, long size, string sha256) => Run("INSERT INTO zips VALUES($0,$1,$2,$3)", run, name, size, sha256);
+    /// <summary>A run that broke off is continued under its new start time, so set, history and log belong together.</summary>
+    public void Reopen(long run, DateTime started) =>
+        Run("UPDATE runs SET started=$1, ended=NULL, status=$2 WHERE id=$0", run, started.ToString("O"), nameof(RunStatus.Running));
+    /// <summary>In the order they were written.</summary>
+    public IReadOnlyList<(long Row, string Name, long Size, string Sha256)> ZipRows(long run) =>
+        Read(r => (r.GetInt64(0), r.GetString(1), r.GetInt64(2), r.GetString(3)), "SELECT rowid,name,size,sha256 FROM zips WHERE run=$0 ORDER BY rowid", run);
+    public IReadOnlyList<(long Row, string Path, FileState State, string Sha256, string Stored, int Parts)> FileRows(long run) =>
+        Read(r => (r.GetInt64(0), r.GetString(1), new FileState(r.GetInt64(2), r.GetInt64(3)), r.GetString(4), r.GetString(5), r.GetInt32(6)),
+            "SELECT rowid,path,size,modified,sha256,stored,parts FROM files WHERE run=$0 ORDER BY rowid", run);
+    public void RemoveZipRow(long row) => Run("DELETE FROM zips WHERE rowid=$0", row);
+    public void RemoveFileRow(long row) => Run("DELETE FROM files WHERE rowid=$0", row);
+    public void ClearDeleted(long run) => Run("DELETE FROM deleted WHERE run=$0", run);
+
     public void AddDeleted(long run, string path) => Run("INSERT INTO deleted VALUES($0,$1)", run, path);
 
     /// <summary>What the chain looks like after its last complete run.</summary>
@@ -102,7 +118,39 @@ public sealed class Catalog : IDisposable
         return state;
     }
 
+    /// <summary>The files as they were after this run, each with the place of its newest copy.
+    /// The run itself counts even if it broke off; earlier broken-off ones do not.</summary>
+    public IReadOnlyCollection<StoredFile> StateAt(long run)
+    {
+        var state = new Dictionary<string, StoredFile>(StringComparer.OrdinalIgnoreCase);
+        var runs = Runs();
+        long chain = runs.First(r => r.Id == run).Chain;
+        foreach (var part in runs.Where(r => r.Chain == chain && r.Id <= run && (r.IsComplete || r.Id == run)))
+        {
+            foreach (string path in Read(r => r.GetString(0), "SELECT path FROM deleted WHERE run=$0", part.Id)) state.Remove(path);
+            foreach (var file in Read(r => new StoredFile(part.Id, r.GetString(0), new(r.GetInt64(1), r.GetInt64(2)), r.GetString(3), r.GetString(4), r.GetString(5), r.GetInt32(6)),
+                "SELECT path,size,modified,sha256,stored,entry,parts FROM files WHERE run=$0", part.Id)) state[file.Path] = file;
+        }
+        return state.Values;
+    }
+
     /// <summary>Everything a run wrote, relative to its folder.</summary>
+    public IReadOnlyList<(string Name, long Size)> Zips(long run) =>
+        Read(r => (r.GetString(0), r.GetInt64(1)), "SELECT name,size FROM zips WHERE run=$0 ORDER BY name", run);
+
+    /// <summary>The files inside the ZIPs of a run. Stored: see StoredFile.</summary>
+    public IReadOnlyList<(string Stored, long Size, int Parts)> Zipped(long run) =>
+        Read(r => (r.GetString(0), r.GetInt64(1), r.GetInt32(2)), "SELECT stored,size,parts FROM files WHERE run=$0 AND parts>0", run);
+
+    /// <summary>Files stored as they are, without a ZIP.</summary>
+    public (int Files, long Bytes) Copies(long run) =>
+        Read(r => (r.GetInt32(0), r.GetInt64(1)), "SELECT COUNT(*), COALESCE(SUM(size),0) FROM files WHERE run=$0 AND parts=0", run)[0];
+
+    /// <summary>The files a run put at the target (ZIPs and copies) with their checksums.</summary>
+    public IReadOnlyList<(string Name, long Size, string Sha256)> Stored(long run) =>
+        Read(r => (r.GetString(0), r.GetInt64(1), r.GetString(2)),
+            "SELECT name,size,sha256 FROM zips WHERE run=$0 UNION ALL SELECT stored,size,sha256 FROM files WHERE run=$0 AND parts=0", run);
+
     public IReadOnlyList<string> Written(long run) =>
         Read(r => r.GetString(0), "SELECT name FROM zips WHERE run=$0 UNION SELECT stored FROM files WHERE run=$0 AND parts=0", run);
 

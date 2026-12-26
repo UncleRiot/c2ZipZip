@@ -1,4 +1,4 @@
-# c2ZipZip
+# c² ZipZip - Backup & Recovery
 
 A small, portable Windows backup application: full and incremental backups into ZIP files or plain copies, organised as **jobs** and **storages**.
 
@@ -16,9 +16,9 @@ A small, portable Windows backup application: full and incremental backups into 
 
 ## Good to know before you rely on it
 
-- There is **no restore function** yet. You get files back by opening the ZIP files or copies, see [Getting your data back](Getting-Your-Data-Back).
+- **File permissions, links and empty folders** are not part of a backup, so a restore does not bring them back, see [Getting your data back](Getting-Your-Data-Back).
 - Backups are **started by hand**. Schedules are not available yet.
-- Written data is **not verified** yet.
+
 - Files that another program keeps locked are skipped and listed in the log (no VSS).
 
 Test a restore before you depend on a backup.

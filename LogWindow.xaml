@@ -9,6 +9,16 @@
             <Button x:Name="IgnoreButton" DockPanel.Dock="Left" Style="{StaticResource DialogButton}" Margin="0" Content="{local:Loc IgnoreButton}" Visibility="Collapsed" Click="OnIgnore" />
             <Button DockPanel.Dock="Right" Style="{StaticResource DialogButton}" Margin="0" Content="{local:Loc Ok}" IsDefault="True" IsCancel="True" />
         </DockPanel>
-        <WebBrowser x:Name="Browser" Navigating="OnNavigating" />
+        <TabControl>
+            <TabItem Header="{local:Loc LogTabLog}">
+                <WebBrowser x:Name="Browser" Navigating="OnNavigating" />
+            </TabItem>
+            <TabItem x:Name="FilesTab" Header="{local:Loc LogTabFiles}">
+                <DockPanel>
+                    <TextBlock x:Name="StorageText" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="4,8,4,8" />
+                    <TreeView x:Name="FileTree" />
+                </DockPanel>
+            </TabItem>
+        </TabControl>
     </DockPanel>
 </Window>

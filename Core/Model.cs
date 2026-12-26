@@ -21,6 +21,8 @@ public sealed class StorageTarget
 /// <summary>Settings of one job type (full or incremental). Compression Off means a 1:1 copy.</summary>
 public sealed class Stage
 {
+    /// <summary>Empty: named after the job.</summary>
+    public string Name { get; set; } = "";
     public int KeepFor { get; set; } = 1;
     public KeepUnit Unit { get; set; } = KeepUnit.Weeks;
     public Compression Compression { get; set; } = Compression.Normal;
@@ -36,14 +38,25 @@ public sealed class JobDefinition
     public Guid? StorageId { get; set; }
     public Stage Full { get; set; } = new() { KeepFor = 2 };
     public Stage Incremental { get; set; } = new();
+    /// <summary>A new full backup this many days after the last one, or after so many incrementals; 0: never.</summary>
+    public int FullAfterDays { get; set; }
+    public int FullAfterIncrementals { get; set; }
     public bool PreScan { get; set; } = true;
     /// <summary>Files another program holds open are listed in the log but are no warning.</summary>
     public bool IgnoreLocked { get; set; }
     /// <summary>Files and folders whose problems are no warning; same format as exclusions.</summary>
     public List<SelectionRule> IgnoreRules { get; set; } = [];
+    /// <summary>Name of the upload rows; empty: named after the job.</summary>
+    public string UploadName { get; set; } = "";
+
+    // ANCHOR PART_NAMES: what the parts of a job are called; always "job - part", also the verify name (VerifyName).
+    public string PartName(RunType type) => (type == RunType.Full ? Full : Incremental).Name is { Length: > 0 } own ? own : AutoPartName(Name, type);
+    public static string AutoPartName(string job, RunType type) => $"{job} - {L.Text(type.ToString())}";
+    public string UploadTitle() => UploadName.Length > 0 ? UploadName : AutoUploadName(Name);
+    public static string AutoUploadName(string job) => $"{job} - {L.Text("Upload")}";
 }
 
-/// <summary>A named set of rules, mostly exclusions, to add to jobs.</summary>
+/// <summary>A selection list: named folders and exclusions, stored on its own, to add to jobs.</summary>
 public sealed class SelectionProfile
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -56,6 +69,9 @@ public sealed class BackupData
     public List<StorageTarget> Storages { get; set; } = [];
     public List<JobDefinition> Jobs { get; set; } = [];
     public List<SelectionProfile> Profiles { get; set; } = [];
+    public List<VerifyJob> Verifies { get; set; } = [];
+    /// <summary>Restores that are on hold or waiting. Once finished they only live on in the history.</summary>
+    public List<RestoreJob> Restores { get; set; } = [];
 }
 
 // A storage inside the program folder is stored relative, so the app can be moved as a whole.

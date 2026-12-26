@@ -16,7 +16,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <TextBlock Text="{local:Loc UploadOpenFiles}" FontSize="15" Margin="6,0,6,4" />
+            <TextBlock x:Name="OpenCaption" Text="{local:Loc UploadOpenFiles}" FontSize="15" Margin="6,0,6,4" />
             <ListBox x:Name="Open" Grid.Row="1" />
             <TextBlock Grid.Row="2" Text="{local:Loc UploadLiveLog}" FontSize="15" Margin="6,10,6,4" />
             <ListBox x:Name="Log" Grid.Row="3" />

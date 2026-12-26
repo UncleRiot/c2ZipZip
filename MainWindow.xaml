@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:C2ZipZip"
-        Title="{local:Loc AppName}" Icon="Resources/App.ico" Style="{StaticResource AppWindow}"
+        Title="{local:Loc AppTitle}" Icon="Resources/App.ico" Style="{StaticResource AppWindow}"
         Width="1280" Height="760" MinWidth="900" MinHeight="560" WindowStartupLocation="CenterScreen">
     <DockPanel>
         <!-- ANCHOR NAVIGATION_BAR -->
@@ -14,6 +14,7 @@
                         <Path Data="M7,0 L7,7 0,7 Z" Fill="{DynamicResource NavTextBrush}" VerticalAlignment="Bottom" />
                     </StackPanel>
                 </Button>
+                <RadioButton x:Name="OverviewTab" Style="{StaticResource NavTab}" Tag="{StaticResource IconNavOverview}" Content="{local:Loc BackupRestore}" Checked="OnTabChanged" />
                 <RadioButton x:Name="MonitorTab" Style="{StaticResource NavTab}" Tag="{StaticResource IconNavMonitor}" Content="{local:Loc JobMonitor}" IsChecked="True" Checked="OnTabChanged" />
                 <RadioButton x:Name="StorageTab" Style="{StaticResource NavTab}" Tag="{StaticResource IconNavStorage}" Content="{local:Loc Storage}" Checked="OnTabChanged" />
             </StackPanel>
@@ -41,6 +42,42 @@
         </Border>
 
         <Grid>
+            <!-- ANCHOR OVERVIEW_VIEW: calendar and one-time jobs above, the runs of the chosen day below. -->
+            <Grid x:Name="OverviewView" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="290" MinHeight="290" /><RowDefinition Height="Auto" /><RowDefinition Height="*" MinHeight="90" />
+                </Grid.RowDefinitions>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Border BorderBrush="{DynamicResource RibbonLineBrush}" BorderThickness="0,0,1,0" Padding="12,6">
+                        <DockPanel Width="294" LastChildFill="False">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Width="28" Content="◂" FontSize="14" VerticalContentAlignment="Center" ToolTip="{local:Loc PreviousMonth}" AutomationProperties.Name="{local:Loc PreviousMonth}" Click="OnPreviousMonth" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Width="28" Content="▸" FontSize="14" VerticalContentAlignment="Center" ToolTip="{local:Loc NextMonth}" AutomationProperties.Name="{local:Loc NextMonth}" Click="OnNextMonth" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="{local:Loc Today}" VerticalContentAlignment="Center" Click="OnToday" />
+                                <TextBlock x:Name="MonthTitle" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <UniformGrid x:Name="CalendarDays" DockPanel.Dock="Top" Columns="7" Rows="7" Height="238" />
+                        </DockPanel>
+                    </Border>
+                    <DockPanel Grid.Column="1">
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Text="{local:Loc OneTimeJobs}" />
+                        <Grid>
+                            <local:HistoryGrid x:Name="OneTimeJobs" local:ColumnLayout.Key="OneTimeJobs" SelectionChanged="OnOverviewSelected" MouseDoubleClick="OnHistoryDoubleClick" PreviewKeyDown="OnHistoriesKey" />
+                            <TextBlock x:Name="NoOneTimeHint" Style="{StaticResource EmptyHint}" Text="{local:Loc NoOneTimeJobs}" />
+                        </Grid>
+                    </DockPanel>
+                </Grid>
+                <GridSplitter Grid.Row="1" Style="{StaticResource HorizontalSplitter}" />
+                <DockPanel Grid.Row="2">
+                    <TextBlock x:Name="DayTitle" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" />
+                    <Grid>
+                        <local:HistoryGrid x:Name="DayRuns" local:ColumnLayout.Key="DayRuns" SelectionChanged="OnOverviewSelected" MouseDoubleClick="OnHistoryDoubleClick" PreviewKeyDown="OnHistoriesKey" />
+                        <TextBlock x:Name="NoDayHint" Style="{StaticResource EmptyHint}" Text="{local:Loc DayEmpty}" />
+                    </Grid>
+                </DockPanel>
+            </Grid>
+
             <!-- ANCHOR JOB_MONITOR_VIEW: jobs above, job history below. -->
             <Grid x:Name="MonitorView">
                 <Grid.RowDefinitions>
@@ -79,13 +116,16 @@
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
                                                 <Image Source="{Binding StatusIcon}" Width="16" Height="16" Margin="0,0,5,0" />
-                                                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Status}" Style="{StaticResource JobStatusText}" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="{local:Loc ColumnLastBackup}" local:ColumnLayout.Id="ColumnLastBackup" Width="160" Binding="{Binding LastBackup}" SortMemberPath="LastBackupTime" />
+                                <DataGridTextColumn Header="{local:Loc ColumnProcessed}" local:ColumnLayout.Id="ColumnProcessed" Width="95" Binding="{Binding Processed}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnPercent}" local:ColumnLayout.Id="ColumnPercent" Width="95" Binding="{Binding Percent}" />
                                 <DataGridTextColumn Header="{local:Loc ColumnByteCount}" local:ColumnLayout.Id="ColumnByteCount" Width="95" Binding="{Binding Bytes}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnJobRate}" local:ColumnLayout.Id="ColumnJobRate" Width="100" Binding="{Binding Rate}" />
                                 <DataGridTextColumn Header="{local:Loc ColumnStartTime}" local:ColumnLayout.Id="ColumnStartTime" Width="170" Binding="{Binding Started}" />
                                 <DataGridTextColumn Header="{local:Loc ColumnSchedule}" local:ColumnLayout.Id="ColumnSchedule" Width="140" Binding="{Binding Schedule}" />
                                 <DataGridTextColumn Header="{local:Loc ColumnSelections}" local:ColumnLayout.Id="ColumnSelections" Width="140" Binding="{Binding Selections}" />
@@ -99,49 +139,7 @@
                 <DockPanel Grid.Row="2">
                     <TextBlock x:Name="HistoriesTitle" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" />
                     <Grid>
-                        <DataGrid x:Name="Histories" local:ColumnLayout.Key="Histories" Style="{StaticResource Table}" RowStyle="{StaticResource StatusTableRow}" SelectionChanged="OnHistorySelected" MouseDoubleClick="OnHistoryDoubleClick" PreviewKeyDown="OnHistoriesKey">
-                            <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="180" SortMemberPath="Name">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Orientation="Horizontal">
-                                                <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,5,0" />
-                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="{local:Loc ColumnStorage}" local:ColumnLayout.Id="ColumnStorage" Width="116" SortMemberPath="Storage">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Orientation="Horizontal">
-                                                <Image Source="{Binding StorageIcon}" Width="16" Height="16" Margin="0,0,5,0" />
-                                                <TextBlock Text="{Binding Storage}" VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="{local:Loc ColumnJobType}" local:ColumnLayout.Id="ColumnJobType" Width="140" Binding="{Binding JobType}" />
-                                <DataGridTemplateColumn Header="{local:Loc ColumnJobStatus}" local:ColumnLayout.Id="ColumnJobStatus" Width="120" SortMemberPath="Status">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Orientation="Horizontal">
-                                                <Image Source="{Binding StatusIcon}" Width="16" Height="16" Margin="0,0,5,0" />
-                                                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="{local:Loc ColumnPercent}" local:ColumnLayout.Id="ColumnPercent" Width="135" Binding="{Binding Percent}" />
-                                <DataGridTextColumn Header="{local:Loc ColumnStartTime}" local:ColumnLayout.Id="ColumnStartTime" Width="130" Binding="{Binding StartText}" />
-                                <DataGridTextColumn Header="{local:Loc ColumnEndTime}" local:ColumnLayout.Id="ColumnEndTime" Width="130" SortDirection="Descending" SortMemberPath="Sort" Binding="{Binding EndText}" />
-                                <DataGridTextColumn Header="{local:Loc ColumnElapsedTime}" local:ColumnLayout.Id="ColumnElapsedTime" Width="105" Binding="{Binding Elapsed}" />
-                                <DataGridTextColumn Header="{local:Loc ColumnByteCount}" local:ColumnLayout.Id="ColumnByteCount" Width="95" Binding="{Binding Bytes}" />
-                                <DataGridTextColumn Header="{local:Loc ColumnJobRate}" local:ColumnLayout.Id="ColumnJobRate" Width="100" Binding="{Binding Rate}" />
-                                <DataGridTextColumn Header="{local:Loc ColumnSelections}" local:ColumnLayout.Id="ColumnSelections" Width="140" Binding="{Binding Selections}" />
-                                <DataGridTextColumn Header="{local:Loc ColumnBackupMethod}" local:ColumnLayout.Id="ColumnBackupMethod" Width="145" Binding="{Binding Method}" />
-                            </DataGrid.Columns>
-                        </DataGrid>
+                        <local:HistoryGrid x:Name="Histories" local:ColumnLayout.Key="Histories" SelectionChanged="OnHistorySelected" MouseDoubleClick="OnHistoryDoubleClick" PreviewKeyDown="OnHistoriesKey" />
                         <TextBlock x:Name="NoHistoryHint" Style="{StaticResource EmptyHint}" Text="{local:Loc NoHistory}" />
                     </Grid>
                 </DockPanel>

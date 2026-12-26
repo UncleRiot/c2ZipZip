@@ -10,6 +10,7 @@
             <Button Style="{StaticResource DialogButton}" Content="{local:Loc Cancel}" IsCancel="True" />
         </StackPanel>
         <ListBox x:Name="Categories" DockPanel.Dock="Left" Width="160" BorderThickness="0,0,1,0" SelectionChanged="OnCategory">
+            <ListBoxItem Content="{local:Loc SettingsGeneral}" />
             <ListBoxItem Content="{local:Loc CategorySchedule}" />
             <ListBoxItem Content="{local:Loc CategoryStorage}" />
             <ListBoxItem Content="{local:Loc CategoryVerify}" />
@@ -17,18 +18,43 @@
         </ListBox>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <Grid Margin="12,12,12,0">
+                <StackPanel x:Name="GeneralPage">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Label Content="{local:Loc Name}" Target="{Binding ElementName=NameBox}" />
+                            <TextBox x:Name="NameBox" MaxLength="80" TextChanged="OnNameChanged" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc PartNames}" FontSize="15" Margin="0,0,0,8" />
+                            <Label Content="{local:Loc JobTypeFull}" Target="{Binding ElementName=FullName}" />
+                            <TextBox x:Name="FullName" MaxLength="100" LostFocus="OnNameLeft" />
+                            <Label Content="{local:Loc JobTypeIncremental}" Target="{Binding ElementName=IncrementalName}" Margin="0,8,0,0" />
+                            <TextBox x:Name="IncrementalName" MaxLength="100" LostFocus="OnNameLeft" />
+                            <StackPanel x:Name="UploadFields">
+                                <Label Content="{local:Loc Upload}" Target="{Binding ElementName=UploadNameBox}" Margin="0,8,0,0" />
+                                <TextBox x:Name="UploadNameBox" MaxLength="100" LostFocus="OnNameLeft" />
+                            </StackPanel>
+                            <StackPanel x:Name="VerifyFields">
+                                <Label Content="{local:Loc JobTypeVerify}" Target="{Binding ElementName=VerifyBox}" Margin="0,8,0,0" />
+                                <TextBox x:Name="VerifyBox" MaxLength="100" LostFocus="OnNameLeft" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
                 <StackPanel x:Name="SchedulePage">
                     <Border Style="{StaticResource NoteBox}"><TextBlock Text="{local:Loc ScheduleNote}" TextWrapping="Wrap" /></Border>
                     <Border Style="{StaticResource Card}">
                         <StackPanel IsEnabled="False">
-                            <TextBlock Text="{local:Loc Full}" FontSize="15" Margin="0,0,0,6" />
+                            <TextBlock Text="{local:Loc JobTypeFull}" FontSize="15" Margin="0,0,0,6" />
                             <RadioButton GroupName="SchedulePageFull" Content="{local:Loc ScheduleRecurrence}" />
                             <RadioButton GroupName="SchedulePageFull" Content="{local:Loc ScheduleManual}" IsChecked="True" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">
                         <StackPanel IsEnabled="False">
-                            <TextBlock Text="{local:Loc Incremental}" FontSize="15" Margin="0,0,0,6" />
+                            <TextBlock Text="{local:Loc JobTypeIncremental}" FontSize="15" Margin="0,0,0,6" />
                             <RadioButton GroupName="SchedulePageIncremental" Content="{local:Loc ScheduleRecurrence}" />
                             <RadioButton GroupName="SchedulePageIncremental" Content="{local:Loc ScheduleManual}" IsChecked="True" />
                         </StackPanel>
@@ -39,25 +65,33 @@
                         <StackPanel>
                             <TextBlock Text="{local:Loc AllJobs}" FontSize="15" Margin="0,0,0,8" />
                             <Label Content="{local:Loc StorageLabel}" Target="{Binding ElementName=Storages}" />
-                            <ComboBox x:Name="Storages" DisplayMemberPath="Name" SelectedValuePath="Id" />
+                            <ComboBox x:Name="Storages" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="OnStorageChanged" />
                             <CheckBox x:Name="PreScanBox" Content="{local:Loc PreScan}" Margin="0,8,0,0" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="{local:Loc Full}" FontSize="15" Margin="0,0,0,8" />
+                            <TextBlock Text="{local:Loc JobTypeFull}" FontSize="15" Margin="0,0,0,8" />
                             <Label Content="{local:Loc KeepLabel}" Target="{Binding ElementName=FullKeep}" />
                             <StackPanel Orientation="Horizontal">
                                 <TextBox x:Name="FullKeep" Width="100" MaxLength="4" />
                                 <ComboBox x:Name="FullUnit" Width="130" Margin="8,0,0,0" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
                             </StackPanel>
+                            <Label Content="{local:Loc FullAfterLabel}" Target="{Binding ElementName=FullAfterDays}" Margin="0,8,0,0" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox x:Name="FullAfterDays" Width="100" MaxLength="4" />
+                                <TextBlock Text="{local:Loc FullAfterDays}" VerticalAlignment="Center" Margin="8,0,16,0" />
+                                <TextBox x:Name="FullAfterCount" Width="100" MaxLength="4" />
+                                <TextBlock Text="{local:Loc FullAfterCount}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="{local:Loc FullAfterHint}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource TextMutedBrush}" />
                             <Label Content="{local:Loc CompressionLabel}" Target="{Binding ElementName=FullCompression}" Margin="0,8,0,0" />
                             <ComboBox x:Name="FullCompression" Width="208" HorizontalAlignment="Left" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="{local:Loc Incremental}" FontSize="15" Margin="0,0,0,8" />
+                            <TextBlock Text="{local:Loc JobTypeIncremental}" FontSize="15" Margin="0,0,0,8" />
                             <Label Content="{local:Loc KeepLabel}" Target="{Binding ElementName=IncrementalKeep}" />
                             <StackPanel Orientation="Horizontal">
                                 <TextBox x:Name="IncrementalKeep" Width="100" MaxLength="4" />
@@ -69,20 +103,18 @@
                     </Border>
                 </StackPanel>
                 <StackPanel x:Name="VerifyPage">
-                    <Border Style="{StaticResource NoteBox}"><TextBlock Text="{local:Loc VerifyNote}" TextWrapping="Wrap" /></Border>
+                    <Border Style="{StaticResource NoteBox}"><TextBlock x:Name="VerifyNote" TextWrapping="Wrap" /></Border>
                     <Border Style="{StaticResource Card}">
-                        <StackPanel IsEnabled="False">
-                            <TextBlock Text="{local:Loc Full}" FontSize="15" Margin="0,0,0,6" />
-                            <RadioButton GroupName="VerifyPageFull" Content="{local:Loc VerifyAtEnd}" />
-                            <RadioButton GroupName="VerifyPageFull" Content="{local:Loc VerifyNone}" IsChecked="True" />
+                        <StackPanel>
+                            <CheckBox x:Name="VerifyCheck" Content="{local:Loc VerifyCheckHint}" Click="OnVerifyChecked" />
+                            <StackPanel x:Name="DiskFields">
+                                <Label Content="{local:Loc VerifyCheckHint}" Target="{Binding ElementName=DiskBox}" />
+                                <local:DiskCheckBox x:Name="DiskBox" Width="208" HorizontalAlignment="Left" SelectionChanged="OnDiskChanged" />
+                            </StackPanel>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel IsEnabled="False">
-                            <TextBlock Text="{local:Loc Incremental}" FontSize="15" Margin="0,0,0,6" />
-                            <RadioButton GroupName="VerifyPageIncremental" Content="{local:Loc VerifyAtEnd}" />
-                            <RadioButton GroupName="VerifyPageIncremental" Content="{local:Loc VerifyNone}" IsChecked="True" />
-                        </StackPanel>
+                    <Border x:Name="StagesCard" Style="{StaticResource Card}">
+                        <local:VerifyStages x:Name="Stages" />
                     </Border>
                 </StackPanel>
                 <StackPanel x:Name="WarningPage">

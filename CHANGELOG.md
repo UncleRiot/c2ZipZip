@@ -1,5 +1,119 @@
 # Changelog
 
+## 0.4.61 (2026-12-26)
+- Ein gelungener Verify heißt jetzt „Erfolgreich“ statt „Bestanden“.
+
+## 0.4.60 (2026-12-26)
+- Bei „Mit Warnungen“ ist nur noch der Auftragsstatus orange, nicht mehr die ganze Zeile. Das gilt für Aufträge und Auftragsverlauf.
+
+## 0.4.59 (2026-12-26)
+- Verify auf Ordnern und Laufwerken: Auswahl „Aus“, „Schnell“ (Dateien vorhanden, Größe, Inhaltsverzeichnis der ZIPs) oder „Prüfsummen“. Neue Aufträge beginnen mit „Schnell“, bestehende mit Verify behalten „Prüfsummen“.
+- Geändert: Nach einer Sicherung wird dort nur noch die neue Sicherung geprüft, von Hand gestartet die letzte Vollsicherung mit ihren inkrementellen Sicherungen. Beschädigte Sicherungen werden erneut geprüft und bleiben rot, bis sie in Ordnung sind oder eine neue Vollsicherung sie ablöst.
+- Geändert: Beim Programmstart läuft kein wartender oder unterbrochener Verify mehr von selbst an. Er steht als „Nicht vollständig geprüft“ da und lässt sich von Hand starten.
+
+## 0.4.58 (2026-12-26)
+- „Zusammenfassen…“ entfernt in Aufträgen auch Ausschlüsse, die nicht wirken, weil ihr Ordner nicht mehr ausgewählt ist. Die Vorschau nennt sie einzeln.
+
+## 0.4.57 (2026-12-26)
+- Behoben: „Zusammenfassen…“ erkennt jetzt auch Muster, die vom Quellordner aus zählen, etwa `\Claude\cache\`. Ordner, die innerhalb eines Ausschlusses angehakt sind, bleiben ausgewählt.
+
+## 0.4.56 (2026-12-26)
+- Geändert: Beim Hinzufügen mehrerer Auswahllisten wird jedes Ausschlussmuster nur noch einmal übernommen, statt für jeden Ordner ausgeschrieben zu werden. Es gilt damit für alle Ordner des Auftrags; ein Hinweis nennt Muster, die auch andere Listen betreffen.
+- Neu: „Zusammenfassen…“ in den Auswahldetails macht aus den bisher vervielfachten Ausschlüssen wieder einzelne Muster, mit Vorschau. Das löst keine neue Vollsicherung aus.
+- Neu: Auswahllisten und die Auswahl eines Auftrags lassen sich als Textdatei exportieren und importieren, ein Eintrag je Zeile.
+- Neu: Filterfeld und Anzahl der Einträge über Auswahldetails und Warnungslisten.
+
+## 0.4.55 (2026-12-26)
+- Deutlich schnellere Sicherung bereits gepackter Dateien (Videos, Bilder, Archive): Kleine Proben zeigen, ob Packen etwas bringt; sonst kommt die Datei unverändert ins ZIP.
+- Größere Dateien werden gleichzeitig gelesen und geschrieben statt abwechselnd.
+- Behoben: Mit der Komprimierung „Schnell“ konnten ZIPs etwas größer werden als eingestellt.
+
+## 0.4.54 (2026-12-26)
+- Bei fortgesetzten Sicherungen zählt der Fortschritt die ganze Sicherung statt nur den Rest. Das Statusfenster zeigt zusätzlich „Übernommen“, die geschätzte Größe ist die Gesamtgröße.
+
+## 0.4.53 (2026-12-26)
+- Neue Vollsicherung automatisch nach einer Anzahl Tagen oder inkrementeller Sicherungen, je Auftrag unter Sicherungsoptionen → Speicher. Es zählt, was zuerst erreicht ist; 0 = aus (Standard, auch für bestehende Aufträge).
+
+## 0.4.52 (2026-12-26)
+- Programmsymbol mit getauschten Farben: blauer Hintergrund, Datenträger und Pfeil in Orange.
+
+## 0.4.51 (2026-12-26)
+- Kurze Aussetzer des Speichers lassen eine Sicherung nicht mehr scheitern: Sie wartet, bis derselbe Speicher wieder da ist, und schreibt nur das angefangene ZIP neu. Wartezeit unter Einstellungen → Sicherung (Standard 5 Minuten, 0 = nicht warten).
+- Abgebrochene Sicherungen werden beim nächsten Lauf fortgesetzt, voll und inkrementell. Fertige ZIPs bleiben, nur Fehlendes und Geändertes wird gesichert. Abschaltbar unter Einstellungen → Sicherung.
+- Der Zwischenstand wird nach jedem ZIP gespeichert und übersteht damit auch einen Absturz des Programms.
+
+## 0.4.50 (2026-12-26)
+- Eine fehlende Quelle ist nur noch eine Warnung und lässt sich ignorieren. Solange sie fehlt, werden ältere Sicherungen nicht gelöscht. Fehlen alle Quellen, gilt der Lauf weiter als fehlgeschlagen.
+- Bricht die Verbindung zum Speicher während der Sicherung ab, sagt das Protokoll das jetzt verständlich.
+
+## 0.4.49 (2026-12-26)
+- Restore aus der Cloud mit Staging: ZIPs, von denen genug gebraucht wird, werden einzeln heruntergeladen, geprüft und danach gelöscht. Ein/Aus und Schwelle unter Einstellungen → Restore, Ordner unter Speicherorte.
+- Diagnose beim Restore, live und im Protokoll: Nadelöhr, Staging und eine Indikator-Zeile zum Weitergeben. Eine unpassende Schwelle wird mit dem besseren Wert genannt.
+
+## 0.4.48 (2026-12-26)
+- Statusfenster nach Quelle und Ziel geordnet: Quellordner, Quelldatei, Zielordner, Zieldatei.
+- Neu: „Zieldatei“ zeigt die gerade geschriebene Datei, bei ZIPs mit bisheriger und höchster Größe.
+- Beim Restore ist die Quelle das ZIP im Backup und das Ziel die wiederhergestellte Datei.
+
+## 0.4.47 (2026-12-26)
+- Buttonleiste: Backup, Restore und Verify stehen gemeinsam in der Gruppe „Neuer Job“.
+- Kontextmenü der Aufträge neu geordnet: zuerst Starten und Abbrechen, dann Bearbeiten, Kopieren, Löschen, danach Restore und zuletzt „Neuer Backup-Job“ und „Neuer Verify-Job“.
+
+## 0.4.46 (2026-12-26)
+- Behoben: Im Statusfenster zeigt „Verzeichnis“ beim Sichern den Ordner der aktuellen Datei statt des zuletzt durchsuchten Ordners.
+
+## 0.4.45 (2026-12-26)
+- Behoben: Das Statusfenster eines Auftrags zeigt die Zeile „Upload“ nur noch bei Cloud-Speichern.
+
+## 0.4.44 (2026-12-26)
+- Sicherungsoptionen und Verify-Eigenschaften richten sich nach dem Speicher: Verify-Stufen und Upload-Name erscheinen nur noch bei Cloud-Speichern. Ausgeblendete Einstellungen bleiben gespeichert.
+- Behoben: Bei Ordnern und Laufwerken ließ sich Verify ohne gewählte Cloud-Stufe nicht speichern.
+- Der Verify-Name steht jetzt bei den Namen der Teilaufträge; „Voll“ heißt in den Dialogen einheitlich „Vollsicherung“.
+
+## 0.4.43 (2026-12-26)
+- Aus „Profile“ werden „Auswahllisten“: Ordner und Ausschlüsse, zentral gespeichert, mit Ordnerbaum bearbeitbar, kopierbar und aus vorhandenen Aufträgen anlegbar. Vorhandene Profile bleiben erhalten.
+- Eine oder mehrere Auswahllisten lassen sich direkt im Auftrag hinzufügen. Ausschlussmuster gelten dabei nur für die Ordner ihrer Liste; überschneiden sich Listen, nennt ein Hinweis die betroffenen Ausschlüsse.
+
+## 0.4.42 (2026-12-26)
+- Neu: Restore. Ein Assistent holt Dateien und Ordner aus einem Sicherungsstand zurück, an den ursprünglichen oder einen anderen Ort. Aufruf im Job Monitor, unter Speicher und an jedem Backup-Satz.
+- Jede Datei wird vor dem Ablegen mit ihrer Prüfsumme verglichen. Vorhandene Dateien bleiben unangetastet, solange nichts anderes gewählt ist.
+- Neuer Reiter „Backup & Restore“: Kalender mit dem Ergebnis jedes Tages, die Läufe des gewählten Tages und einmalige Aufträge. „Anpassen“ öffnet einen früheren Restore mit seinen Einstellungen.
+- Menüleiste: „Sicherungen“ und „Neu“ heißen jetzt „Backup“.
+- Der Auftragsverlauf behält seine Sortierung, wenn neue Einträge dazukommen.
+
+## 0.4.41 (2026-12-26)
+- „Abbrechen“ geht auch bei hängenden Uploads (Upload- oder Auftragszeile).
+
+## 0.4.40 (2026-12-26)
+- Auftragsliste: neue Spalten „Verarbeitet“, „Fortschritt“ und „Durchsatz“; „Bytes“ heißt jetzt „Größe“. Der Auftragsstatus nennt nur noch den Zustand.
+
+## 0.4.39 (2026-12-26)
+- Gespeicherte Namen werden beim Start nicht mehr umgeschrieben (in 0.4.38 geschah das bei Verify-Namen).
+
+## 0.4.38 (2026-12-26)
+- Automatische Namen einheitlich „Auftrag - Teil“: Voll, Inkrementell, Verify und Upload.
+
+## 0.4.37 (2026-12-26)
+- Das Zurücklesen nach dem Schreiben ist entfallen, Sicherungen werden schneller. Geprüft wird, was unter „Verify“ gewählt ist.
+
+## 0.4.36 (2026-12-26)
+- Verify-Stufen je Vollsicherung und Inkrementell wählbar: Zurücklesen, Cloud-Prüfsumme, Gegenprüfung mit dem rclone-Cache (braucht rcloneWinLE 0.7.26) und Download-Vergleich (Standard: aus).
+- Das Protokoll nennt je Datei, was jede Stufe ergeben hat.
+
+## 0.4.35 (2026-12-26)
+- Sicherungsoptionen: neuer Punkt „Allgemein“ mit dem Auftragsnamen; unter „Verify“ lassen sich Verify, Name und Download-Probe einstellen.
+- Voll, Inkrementell, Upload und Verify sind einzeln umbenennbar; Namensfelder zeigen immer den Vorschlag, wenn kein eigener Name vergeben ist.
+- Verify-Aufträge: eigene Zeile unter dem Auftrag, nach jeder Sicherung oder von Hand. Cloud-Speicher über rcloneWinLE ab 0.7.25 (Prüfsumme der Cloud und Download-Probe), Ordner und Laufwerke durch Zurücklesen.
+- Jede geschriebene Datei wird nach dem Schreiben zurückgelesen und verglichen.
+- Grüner Haken am Auftrag erst, wenn Upload bestätigt und Verify bestanden ist.
+- Prüfergebnisse je Datei im Live-Protokoll und HTML-Protokoll; nicht prüfbare Fälle werden gelb und automatisch wiederholt.
+
+## 0.4.33 (2026-12-26)
+- Upload-Unterbrechungen und Fortsetzungen mit Zeit, Prozent und Menge im Live-Protokoll und im HTML-Protokoll.
+- Protokollfenster: Reiter „Speicher und ZIP-Dateien“.
+- Name „c² ZipZip - Backup & Recovery“ in Titelleiste und Über-Fenster; Menüpunkt „Hilfe“ öffnet das Wiki.
+- Einstellungen mit Gruppen auf der linken Seite; englische Platzhalter im Namensschema.
+
 ## 0.4.32 (2026-12-25)
 - Über-Fenster wie bei c2flux: Bild, Copyright, Links zu GitHub und Hilfe, Unterstützen-Knopf.
 

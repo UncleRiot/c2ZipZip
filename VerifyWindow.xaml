@@ -1,0 +1,28 @@
+<Window x:Class="C2ZipZip.VerifyWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:C2ZipZip"
+        Title="{local:Loc VerifyProperties}" Style="{StaticResource AppWindow}" Width="640" SizeToContent="Height"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="18,14">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Style="{StaticResource DialogButton}" Content="{local:Loc Ok}" IsDefault="True" Click="OnOk" />
+            <Button Style="{StaticResource DialogButton}" Content="{local:Loc Cancel}" IsCancel="True" />
+        </StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Label Content="{local:Loc ColumnJob}" Target="{Binding ElementName=JobBox}" VerticalAlignment="Center" />
+            <ComboBox x:Name="JobBox" Grid.Column="1" DisplayMemberPath="Name" Margin="0,0,0,6" SelectionChanged="OnJobChanged" />
+            <Label Grid.Row="1" Content="{local:Loc Name}" Target="{Binding ElementName=NameBox}" VerticalAlignment="Center" />
+            <TextBox x:Name="NameBox" Grid.Row="1" Grid.Column="1" MaxLength="100" Margin="0,0,0,6" LostFocus="OnNameLeft" />
+            <local:VerifyStages x:Name="Stages" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,8" />
+            <CheckBox x:Name="AfterBox" Grid.Row="3" Grid.Column="1" Content="{local:Loc VerifyAfterBackup}" />
+            <Label x:Name="DiskLabel" Grid.Row="3" Content="{local:Loc VerifyAfterBackup}" Target="{Binding ElementName=DiskBox}" VerticalAlignment="Center" />
+            <local:DiskCheckBox x:Name="DiskBox" Grid.Row="3" Grid.Column="1" />
+            <TextBlock x:Name="Note" Grid.Row="4" Grid.Column="1" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+        </Grid>
+    </DockPanel>
+</Window>

@@ -8,7 +8,7 @@ using C2ZipZip.Core;
 namespace C2ZipZip;
 
 /// <summary>What the dialog needs to know about the target folder of a job.</summary>
-public sealed record TargetInfo(string CatalogFolder, string Separator, string Scheme, bool Busy);
+public sealed record TargetInfo(string CatalogFolder, string Separator, string Scheme, bool Busy, Func<StorageTarget, bool> IsCloud);
 
 public partial class JobWindow : Window
 {
@@ -20,9 +20,19 @@ public partial class JobWindow : Window
     private readonly ProfileLibrary _profiles;
     private readonly TargetInfo _info;
     private (string Name, bool Exists)? _folder;
+    private readonly IReadOnlyList<VerifyJob> _verifies;
+    private string _suggested = "";
+    /// <summary>Name of the verify job that runs after each backup; null without one.</summary>
+    public string? VerifyName { get; private set; }
+    public VerifyLevels VerifyFull { get; private set; } = new();
+    public VerifyLevels VerifyIncremental { get; private set; } = new();
+    public DiskCheck VerifyDisk { get; set; } = DiskCheck.Quick;
 
-    public JobWindow(JobDefinition job, IReadOnlyList<StorageTarget> storages, IReadOnlyList<JobDefinition> others, ProfileLibrary profiles, TargetInfo info)
+    public JobWindow(JobDefinition job, IReadOnlyList<StorageTarget> storages, IReadOnlyList<JobDefinition> others, ProfileLibrary profiles, TargetInfo info,
+        string? verifyName, IReadOnlyList<VerifyJob> verifies)
     {
+        _verifies = verifies.Where(v => v.JobId != job.Id || !v.AfterBackup).ToList();
+        if (verifies.FirstOrDefault(v => v.JobId == job.Id && v.AfterBackup) is { } auto) (VerifyFull, VerifyIncremental, VerifyDisk) = (auto.Full, auto.Incremental, auto.Disk);
         Job = JsonStore<JobDefinition>.Clone(job);
         _storages = storages;
         _others = others;
@@ -30,7 +40,12 @@ public partial class JobWindow : Window
         _info = info;
         InitializeComponent();
         Ui.Prepare(this);
+        VerifyCheck.IsChecked = verifyName is not null;
+        VerifyBox.IsEnabled = verifyName is not null;
+        // ANCHOR NAME_SUGGESTION: a name field is never empty; without an own name it shows the suggested one.
         NameBox.Text = Job.Name;
+        SuggestVerify();
+        if (verifyName is { Length: > 0 }) VerifyBox.Text = verifyName;
         DescriptionBox.Text = Job.Description;
         ShowSources();
         ShowStages();
@@ -40,9 +55,24 @@ public partial class JobWindow : Window
     private void OnNameChanged(object sender, TextChangedEventArgs e)
     {
         Job.Name = NameBox.Text.Trim();
+        if (VerifyBox.Text == _suggested) SuggestVerify();
         if (!IsInitialized || StageList.Children.Count == 0) return;
         ShowStages();
         ShowTarget();
+    }
+
+    // "<job> - Verify" until the name was changed by hand.
+    private void SuggestVerify() => VerifyBox.Text = _suggested = L.Text("VerifyName", Job.Name);
+
+    private void OnVerifyLeft(object sender, RoutedEventArgs e)
+    {
+        if (VerifyBox.Text.Trim().Length == 0) SuggestVerify();
+    }
+
+    private void OnVerifyChecked(object sender, RoutedEventArgs e)
+    {
+        VerifyBox.IsEnabled = VerifyCheck.IsChecked == true;
+        if (VerifyCheck.IsChecked == true && VerifyBox.Text.Trim().Length == 0) SuggestVerify();
     }
 
     // ANCHOR TARGET_PREVIEW: where the next run of this job will be written.
@@ -179,9 +209,9 @@ public partial class JobWindow : Window
 
     private void AddStage(string key, string icon, Stage stage)
     {
-        StageList.Children.Add(Header(L.Text(key), icon));
+        StageList.Children.Add(Header(L.Text("JobType" + key), icon));
         string storage = _storages.FirstOrDefault(s => s.Id == Job.StorageId)?.Name ?? "—";
-        AddField("JobNameLabel", $"{Job.Name}-{L.Text(key)}");
+        AddField("JobNameLabel", Job.PartName(Enum.Parse<RunType>(key)));
         AddField("ScheduleLabel", L.Text("ScheduleLater"), muted: true);
         AddField("StorageLabel", storage);
         AddField("KeepLabel", Ui.Keep(stage));
@@ -216,6 +246,8 @@ public partial class JobWindow : Window
         return row;
     }
 
+    private void OnAddLists(object sender, RoutedEventArgs e) { if (_profiles.AddTo(Job.Rules, this)) ShowSources(); }
+
     private void OnEditSources(object sender, RoutedEventArgs e) => EditSources(null);
 
     private void EditSources(string? at)
@@ -228,7 +260,13 @@ public partial class JobWindow : Window
 
     private void OnEditOptions(object sender, RoutedEventArgs e)
     {
-        if (new OptionsWindow(Job, _storages) { Owner = this }.ShowDialog() != true) return;
+        var options = new OptionsWindow(Job, _storages, VerifyCheck.IsChecked == true ? VerifyBox.Text.Trim() : null, VerifyFull, VerifyIncremental, VerifyDisk, _info.IsCloud) { Owner = this };
+        if (options.ShowDialog() != true) return;
+        (VerifyFull, VerifyIncremental, VerifyDisk) = (options.VerifyFull, options.VerifyIncremental, options.VerifyDisk);
+        VerifyCheck.IsChecked = VerifyBox.IsEnabled = options.VerifyName is not null;
+        _suggested = L.Text("VerifyName", Job.Name);
+        VerifyBox.Text = options.VerifyName ?? _suggested;
+        NameBox.Text = Job.Name;
         ShowStages();
         ReadFolder();
     }
@@ -241,6 +279,9 @@ public partial class JobWindow : Window
             !Job.Rules.Any(r => r.Kind == RuleKind.Include) ? "ErrorNoSources" :
             _storages.All(s => s.Id != Job.StorageId) ? "ErrorNoStorage" : null;
         if (error is not null) { Ui.Warn(this, L.Text(error)); return; }
+        VerifyName = VerifyCheck.IsChecked == true ? VerifyBox.Text.Trim() : null;
+        if (VerifyName is "") { Ui.Warn(this, L.Text("ErrorNameMissing")); return; }
+        if (VerifyName is not null && _verifies.Any(v => v.Name.Equals(VerifyName, StringComparison.CurrentCultureIgnoreCase))) { Ui.Warn(this, L.Text("ErrorNameUsed")); return; }
         Job.Description = DescriptionBox.Text.Trim();
         DialogResult = true;
     }

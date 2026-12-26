@@ -16,17 +16,20 @@ public sealed class ActiveRun(RunRecord record, RunRecord result, CancellationTo
         record.Files = Context.Progress.Files;
         record.Bytes = Context.Progress.Bytes;
         record.TotalBytes = Context.Progress.TotalBytes;
+        record.KeptBytes = Context.Progress.KeptBytes;
     }
 }
 
 // ANCHOR JOB_RUNNER: one job at a time, further ones wait. Owns the history. UI thread only.
 public sealed class JobRunner
 {
-    private sealed record Request(JobDefinition Job, StorageTarget Storage, RunType Type, bool KeepIncremental);
+    // Either a backup of the job or a restore; both wait in the same queue, so they never touch a set together.
+    private sealed record Request(Guid Id, StorageTarget Storage, JobDefinition? Job = null, RunType Type = default, bool KeepIncremental = false, RestoreJob? Restore = null, bool Cloud = false);
 
     private readonly HistoryStore _store;
     private readonly AppSettings _settings;
     private readonly string _catalogFolder;
+    private readonly AppFolders _folders;
     private readonly List<Request> _queue = [];
     private Request? _running;
     private Task _worker = Task.CompletedTask;
@@ -35,6 +38,7 @@ public sealed class JobRunner
     {
         _store = store;
         _settings = settings;
+        _folders = folders;
         _catalogFolder = AppFolders.Resolve(folders.Catalog);
         LogFolder = AppFolders.Resolve(folders.Logs);
         History = store.Load(out _);
@@ -59,11 +63,13 @@ public sealed class JobRunner
     public string? SaveError { get; private set; }
     /// <summary>A run was queued, started or finished.</summary>
     public event Action? Changed;
-    /// <summary>A run has ended; the second value is the folder it wrote into.</summary>
+    /// <summary>A backup has ended; the second value is the folder it wrote into.</summary>
     public event Action<RunRecord, string>? Finished;
 
-    public bool IsRunning(Guid jobId) => _running?.Job.Id == jobId;
-    public bool IsQueued(Guid jobId) => _queue.Any(r => r.Job.Id == jobId);
+    public bool IsRunning(Guid jobId) => _running?.Id == jobId;
+    public bool IsQueued(Guid jobId) => _queue.Any(r => r.Id == jobId);
+    /// <summary>A restore works with the sets of this job or waits for them.</summary>
+    public bool IsReading(Guid jobId) => _running?.Restore?.SourceJobId == jobId || _queue.Any(r => r.Restore?.SourceJobId == jobId);
     public bool IsActive(Guid jobId) => IsRunning(jobId) || IsQueued(jobId);
     public RunRecord? Last(Guid jobId, RunType? type = null) =>
         History.LastOrDefault(r => r.JobId == jobId && (type is null || r.Type == type));
@@ -76,14 +82,24 @@ public sealed class JobRunner
     {
         if (IsActive(job.Id)) return;
         // Copies: editing the lists does not affect a run that is waiting or working.
-        _queue.Add(new(JsonStore<JobDefinition>.Clone(job), JsonStore<StorageTarget>.Clone(storage), type, keepIncremental));
+        Enqueue(new(job.Id, JsonStore<StorageTarget>.Clone(storage), JsonStore<JobDefinition>.Clone(job), type, keepIncremental));
+    }
+
+    public void Start(RestoreJob restore, StorageTarget storage, bool cloud)
+    {
+        if (!IsActive(restore.Id)) Enqueue(new(restore.Id, JsonStore<StorageTarget>.Clone(storage), Restore: JsonStore<RestoreJob>.Clone(restore), Cloud: cloud));
+    }
+
+    private void Enqueue(Request request)
+    {
+        _queue.Add(request);
         if (_running is null) _worker = WorkAsync();
         else Changed?.Invoke();
     }
 
     public void Cancel(Guid jobId)
     {
-        _queue.RemoveAll(r => r.Job.Id == jobId);
+        _queue.RemoveAll(r => r.Id == jobId);
         if (IsRunning(jobId)) Current?.Cancel();
         Changed?.Invoke();
     }
@@ -105,17 +121,55 @@ public sealed class JobRunner
         Changed?.Invoke();
     }
 
+    /// <summary>Saves entries changed from outside, e.g. the confirmed upload.</summary>
+    public void Update() => Save();
+
+    public void WriteVerify(RunRecord record, bool isNew, IReadOnlyList<RunMessage> messages)
+    {
+        string file = Path.Combine(LogFolder, $"{record.Started:yyyyMMdd-HHmmss}_{record.Id:N}.html");
+        try
+        {
+            HtmlLog.WriteVerify(file, record, messages);
+            record.LogFile = Path.GetFileName(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SaveError = ex.Message; }
+        if (isNew) History.Add(record);
+        Save();
+        Changed?.Invoke();
+    }
+
+    public void Append(RunRecord record, IReadOnlyList<RunMessage> messages)
+    {
+        try { if (record.LogFile.Length > 0) HtmlLog.Append(LogPath(record), messages); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SaveError = ex.Message; }
+        Save();
+        Changed?.Invoke();
+    }
+
     private async Task WorkAsync()
     {
         while (_queue.Count > 0)
         {
             var request = _running = _queue[0];
             _queue.RemoveAt(0);
-            var (job, storage, type, keepIncremental) = request;
-            var record = new RunRecord
+            var (_, storage, job, type, keepIncremental, restore, cloud) = request;
+            var record = job is null ? new RunRecord
+            {
+                JobId = restore!.Id,
+                JobName = restore.Name,
+                Name = restore.Name,
+                StorageId = storage.Id,
+                StorageName = storage.Name,
+                Restore = restore,
+                Status = RunStatus.Running,
+                Started = DateTime.Now,
+                Selections = restore.Selections(),
+            }
+            : new RunRecord
             {
                 JobId = job.Id,
                 JobName = job.Name,
+                Name = (type == RunType.Full ? job.Full : job.Incremental).Name,
                 StorageId = storage.Id,
                 StorageName = storage.Name,
                 Type = type,
@@ -134,10 +188,15 @@ public sealed class JobRunner
             Save();
             Changed?.Invoke();
 
-            var engine = new BackupEngine(_catalogFolder, _settings.NameScheme, _settings.FolderSeparator);
             try
             {
-                await Task.Run(() => engine.Run(job, storage, result, run.Context));
+                var staging = cloud ? new StagingOptions(_settings.Staging, _settings.StagingPercent, AppFolders.Resolve(_folders.Staging)) : null;
+                if (job is null) await Task.Run(() => new RestoreEngine(_catalogFolder, staging).Run(restore!, storage, result, run.Context));
+                else
+                {
+                    var engine = new BackupEngine(_catalogFolder, _settings.NameScheme, _settings.FolderSeparator) { Recovery = new(_settings.StorageWaitMinutes, _settings.ContinueBackups) };
+                    await Task.Run(() => engine.Run(job, storage, result, run.Context));
+                }
             }
             catch (Exception ex)
             {
@@ -149,12 +208,14 @@ public sealed class JobRunner
             record.WrittenBytes = result.WrittenBytes;
             record.Ended = result.Ended;
             run.Sync();
+            // An incremental may have become a full backup.
+            if (job is not null) record.Name = (record.Type == RunType.Full ? job.Full : job.Incremental).Name;
             record.Status = result.Status;
             WriteLog(record, run.Context.Progress, run.Context.Messages);
             Current = null;
             _running = null;
             Save();
-            Finished?.Invoke(record, run.Context.Progress.Target);
+            if (job is not null) Finished?.Invoke(record, run.Context.Progress.Target);
             Changed?.Invoke();
         }
     }

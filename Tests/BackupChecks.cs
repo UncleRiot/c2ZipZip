@@ -106,11 +106,31 @@ static class BackupChecks
             string copied = Path.Combine(c7.Progress.Target, BackupEngine.RelativeName(Path.Combine(source, "big.bin")));
             check(copy.Status == RunStatus.Success && File.ReadAllBytes(copied).AsSpan().SequenceEqual(big), "1:1 copy: " + Messages(c7));
 
-            // A missing source makes the run fail, so it never replaces a good chain.
-            job.Rules.Add(new() { Path = Path.Combine(root, "gone"), Kind = RuleKind.Include });
-            var (missing, _) = Backup(RunType.Full);
-            check(missing.Status == RunStatus.Failed, "missing source fails the run");
+            // A missing source is a warning, but nothing older is deleted meanwhile.
+            string gone = Path.Combine(root, "gone");
+            job.Rules.Add(new() { Path = gone, Kind = RuleKind.Include });
+            var (missing, c9) = Backup(RunType.Full);
+            check(missing.Status == RunStatus.Warnings && c9.Messages.Any(m => m.Kind == MessageKind.Warning && m.Path == gone) && c9.Messages.All(m => m.Kind != MessageKind.Error), "missing source is a warning: " + Messages(c9));
+            check(c9.Messages.Any(m => m.Text == L.Text("LogRetentionPaused")) && Zips(c1).Length > 0, "older backups stay while a source is missing");
+
+            // Its files do not count as deleted while it is away.
+            Directory.CreateDirectory(gone);
+            File.WriteAllText(Path.Combine(gone, "g.txt"), "g");
+            Backup(RunType.Incremental);
+            Directory.Delete(gone, recursive: true);
+            var (away, _) = Backup(RunType.Incremental);
+            using (var catalog = new Catalog(engine.CatalogFile(job.Id)))
+                check(away.Status == RunStatus.Warnings && catalog.StateAt(catalog.Runs()[^1].Id).Any(f => f.Path == Path.Combine(gone, "g.txt")), "missing source is not deleted from the set");
+
+            // Nothing found at all is still a failure.
+            var all = job.Rules;
+            job.Rules = [new() { Path = gone, Kind = RuleKind.Include }];
+            check(Backup(RunType.Full).Item1.Status == RunStatus.Failed, "all sources missing fails the run");
+            job.Rules = all;
             job.Rules.RemoveAt(job.Rules.Count - 1);
+            var (again, c10) = Backup(RunType.Full);
+            check(again.Status == RunStatus.Success, "complete again: " + Messages(c10));
+            copied = Path.Combine(c10.Progress.Target, BackupEngine.RelativeName(Path.Combine(source, "big.bin"))); // now the newest chain
 
             // A lost local catalog comes back from the target.
             Directory.Delete(data, recursive: true);

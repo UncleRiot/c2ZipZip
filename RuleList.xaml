@@ -3,10 +3,20 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:C2ZipZip">
     <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock DockPanel.Dock="Left" Text="{local:Loc FilterLabel}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock x:Name="Count" DockPanel.Dock="Right" MinWidth="90" TextAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource TextMutedBrush}" />
+            <TextBox x:Name="FilterBox" AutomationProperties.Name="{local:Loc FilterLabel}" TextChanged="OnFilter" />
+        </DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <Button DockPanel.Dock="Left" Style="{StaticResource DialogButton}" Margin="0" Content="{local:Loc Add}" Click="OnAdd" />
             <Button x:Name="EditButton" DockPanel.Dock="Left" Style="{StaticResource DialogButton}" Content="{local:Loc Edit}" Click="OnEdit" />
             <Button x:Name="DeleteButton" DockPanel.Dock="Left" Style="{StaticResource DialogButton}" Content="{local:Loc Delete}" Click="OnDelete" />
+            <StackPanel x:Name="ListButtons" DockPanel.Dock="Left" Orientation="Horizontal">
+                <Button Style="{StaticResource DialogButton}" Content="{local:Loc ImportList}" Click="OnImport" />
+                <Button x:Name="ExportButton" Style="{StaticResource DialogButton}" Content="{local:Loc ExportList}" Click="OnExport" />
+                <Button x:Name="CondenseButton" Style="{StaticResource DialogButton}" Content="{local:Loc Condense}" Click="OnCondense" />
+            </StackPanel>
             <TextBlock x:Name="Hint" Text="{local:Loc PasteHint}" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
         </DockPanel>
         <ListBox x:Name="List" SelectionMode="Extended" SelectionChanged="OnSelected" MouseDoubleClick="OnEdit" PreviewKeyDown="OnKey">

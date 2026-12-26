@@ -1,0 +1,120 @@
+<Window x:Class="C2ZipZip.RestoreWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:C2ZipZip"
+        Title="{local:Loc RestoreTitle}" Style="{StaticResource AppWindow}" Width="920" Height="620" MinWidth="680" MinHeight="480"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="18">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="BackButton" Style="{StaticResource DialogButton}" Content="{local:Loc Back}" Click="OnBack" />
+            <Button x:Name="NextButton" Style="{StaticResource DialogButton}" IsDefault="True" Click="OnNext" />
+            <Button Style="{StaticResource DialogButton}" Content="{local:Loc Cancel}" IsCancel="True" />
+        </StackPanel>
+        <TextBlock x:Name="Question" DockPanel.Dock="Top" Style="{StaticResource WizardQuestion}" />
+        <Grid>
+            <!-- ANCHOR RESTORE_FILES: job, backup set, drive, folder; the content on the right. -->
+            <DockPanel x:Name="FilesPage">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBlock Text="{local:Loc RestoreFrom}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <DatePicker x:Name="FromDate" Width="165" SelectedDateChanged="OnPeriod" />
+                    <TextBlock Text="{local:Loc RestoreTo}" VerticalAlignment="Center" Margin="16,0,8,0" />
+                    <DatePicker x:Name="ToDate" Width="165" SelectedDateChanged="OnPeriod" />
+                </StackPanel>
+                <Border DockPanel.Dock="Bottom" Style="{StaticResource NoteBox}" Margin="0,10,0,0">
+                    <StackPanel>
+                        <TextBlock Text="{local:Loc RestoreOneSet}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="RunningNote" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="360" MinWidth="160" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TreeView x:Name="Tree" SelectedItemChanged="OnNodeSelected" PreviewKeyDown="OnTreeKey" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                <EventSetter Event="Selected" Handler="OnTreeItemSelected" />
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate ItemsSource="{Binding Folders}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource StateBox}" Click="OnStateClick" Visibility="{Binding BoxVisibility}" AutomationProperties.AutomationId="StateBox" AutomationProperties.Name="{Binding Name}" />
+                                    <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,4,0" Visibility="{Binding IconVisibility}" />
+                                    <TextBlock Text="{Binding Name}" />
+                                </StackPanel>
+                            </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                    <TextBlock x:Name="NoSetsHint" Grid.ColumnSpan="3" Style="{StaticResource EmptyHint}" Text="{local:Loc RestoreNoSets}" Visibility="Collapsed" />
+                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitter}" />
+                    <DataGrid x:Name="Contents" local:ColumnLayout.Key="RestoreItems" Grid.Column="2" Style="{StaticResource Table}" PreviewKeyDown="OnContentsKey">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="290" SortMemberPath="Name">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource StateBox}" Click="OnStateClick" Visibility="{Binding BoxVisibility}" AutomationProperties.Name="{Binding Name}" />
+                                            <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,4,0" />
+                                            <TextBlock Text="{Binding Name}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="{local:Loc ColumnSize}" local:ColumnLayout.Id="ColumnSize" Width="80" Binding="{Binding Size}" SortMemberPath="Length" />
+                            <DataGridTextColumn Header="{local:Loc ColumnModified}" local:ColumnLayout.Id="ColumnModified" Width="130" Binding="{Binding Modified}" SortMemberPath="Changed" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </DockPanel>
+
+            <StackPanel x:Name="TargetPage">
+                <RadioButton x:Name="ToOriginal" GroupName="RestoreTarget" Content="{local:Loc RestoreToOriginal}" IsChecked="True" Checked="OnTargetKind" />
+                <ScrollViewer MaxHeight="150" Margin="28,4,0,16" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="OriginalPaths" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
+                </ScrollViewer>
+                <RadioButton x:Name="ToOther" GroupName="RestoreTarget" Content="{local:Loc RestoreToOther}" Checked="OnTargetKind" />
+                <StackPanel x:Name="OtherFields" Margin="28,4,0,0" IsEnabled="False">
+                    <Label Content="{local:Loc RestoreFolderHint}" Target="{Binding ElementName=TargetBox}" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource DialogButton}" Content="{local:Loc Browse}" Click="OnBrowse" />
+                        <TextBox x:Name="TargetBox" />
+                    </DockPanel>
+                </StackPanel>
+            </StackPanel>
+
+            <ScrollViewer x:Name="OptionsPage" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <CheckBox x:Name="DamagedBox" Content="{local:Loc RestoreDamagedOption}" />
+                    <CheckBox x:Name="StructureBox" Content="{local:Loc RestoreKeepStructure}" Margin="0,4,0,0" />
+                    <TextBlock x:Name="StructureHint" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="28,0,0,0" />
+                    <Border Style="{StaticResource Card}" Margin="0,12,0,10">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc RestoreExistingTitle}" FontSize="15" Margin="0,0,0,6" />
+                            <RadioButton x:Name="ExistingSkipButton" GroupName="RestoreExisting" Content="{local:Loc ExistingSkip}" />
+                            <RadioButton x:Name="ExistingOlderButton" GroupName="RestoreExisting" Content="{local:Loc ExistingOlder}" />
+                            <RadioButton x:Name="ExistingOverwriteButton" GroupName="RestoreExisting" Content="{local:Loc ExistingOverwrite}" />
+                        </StackPanel>
+                    </Border>
+                    <!-- ANCHOR RESTORE_RIGHTS: prepared only; the backup does not store permissions yet. -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc RestoreRightsTitle}" FontSize="15" Margin="0,0,0,2" />
+                            <TextBlock Text="{local:Loc RestoreRightsNote}" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6" />
+                            <StackPanel IsEnabled="False">
+                                <RadioButton GroupName="RestoreRights" Content="{local:Loc RestoreRightsWith}" />
+                                <RadioButton GroupName="RestoreRights" Content="{local:Loc RestoreRightsWithout}" IsChecked="True" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <StackPanel x:Name="NamePage">
+                <Label Content="{local:Loc Name}" Target="{Binding ElementName=NameBox}" />
+                <TextBox x:Name="NameBox" MaxLength="100" />
+                <CheckBox x:Name="HoldBox" Content="{local:Loc RestoreHold}" Margin="0,16,0,0" />
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -35,9 +35,9 @@ static class WidenChecks
             check(Backup() == RunType.Incremental, "same selection stays incremental");
             job.Rules = [In(source)];
             job.Rules = [In(sub)];
-            check(!engine.WouldRunFullForSelection(job, storage), "no question without more selection");
+            check(engine.AskBeforeFull(job, storage, DateTime.Now) is null, "no question without more selection");
             job.Rules = [In(source)];
-            check(engine.WouldRunFullForSelection(job, storage), "question if more is selected");
+            check(engine.AskBeforeFull(job, storage, DateTime.Now) is not null, "question if more is selected");
             var kept = new RunRecord { JobId = job.Id, JobName = job.Name, Type = RunType.Incremental, Started = DateTime.Now };
             engine.Run(job, storage, kept, new RunContext(default) { KeepIncremental = true });
             check(kept.Type == RunType.Incremental && kept.Status == RunStatus.Success, "stays incremental if chosen");

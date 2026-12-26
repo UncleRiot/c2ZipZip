@@ -22,8 +22,8 @@ foreach (string key in used) Check(en.ContainsKey(key), "missing text: " + key);
 
 // Keys built from enum names exist too.
 foreach (string key in Enum.GetNames<KeepUnit>().Select(n => "Unit" + n).Concat(Enum.GetNames<Compression>().Select(n => "Compression" + n))
-    .Concat(Enum.GetNames<StorageState>().Select(n => "State" + n)).Concat(Enum.GetNames<RuleKind>().Select(n => "Rule" + n))
-    .Concat(new[] { "FolderSettings", "FolderCatalog", "FolderLogs", "FolderSettingsBackup", "FolderBackups", "ArchiveSettings", "ArchiveBeforeRestore" })
+    .Concat(Enum.GetNames<ExistingFiles>().Select(n => "Existing" + n)).Concat(Enum.GetNames<StorageState>().Select(n => "State" + n)).Concat(Enum.GetNames<RuleKind>().Select(n => "Rule" + n))
+    .Concat(new[] { "FolderSettings", "FolderCatalog", "FolderLogs", "FolderSettingsBackup", "FolderBackups", "FolderStaging", "ArchiveSettings", "ArchiveBeforeRestore" })
     .Concat(Enum.GetNames<StorageSymbol>().SelectMany(n => new[] { "Storage" + n, "Storage" + n + "Text" }))
     .Concat(Enum.GetNames<RunStatus>().Select(n => "Status" + n)).Concat(Enum.GetNames<RunType>().SelectMany(n => new[] { n, "JobType" + n })))
     Check(en.ContainsKey(key), "missing text: " + key);
@@ -85,12 +85,21 @@ FeedChecks.Run(Check);
 InventoryChecks.Run(Check);
 WidenChecks.Run(Check);
 EmptyChecks.Run(Check);
+ProgressChecks.Run(Check);
 FolderChecks.Run(Check);
 PatternChecks.Run(Check);
+CombineChecks.Run(Check);
 IgnoreChecks.Run(Check);
 OverviewChecks.Run(Check);
 UploadChecks.Run(Check);
+VerifyChecks.Run(Check);
+CheckClientChecks.Run(Check);
 BackupChecks.Run(Check);
+ResumeChecks.Run(Check);
+FullDueChecks.Run(Check);
+PackingChecks.Run(Check);
+RestoreChecks.Run(Check);
+StagingChecks.Run(Check);
 Console.WriteLine(failures == 0 ? $"OK ({en.Count} texts)" : $"{failures} failure(s)");
 return failures == 0 ? 0 : 1;
 

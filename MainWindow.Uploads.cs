@@ -29,6 +29,7 @@ public partial class MainWindow
         if (!_rclone.Enabled || folder.Length == 0 || _data.Storages.FirstOrDefault(s => s.Id == record.StorageId) is not { } storage) return null;
         var task = UploadTask.For(record, folder);
         if (task is null) return null;
+        task.Name = _data.Jobs.FirstOrDefault(j => j.Id == task.JobId)?.UploadName ?? "";
         bool mounted = _rclone.Latest?.Drives.Any(d => d.Mount.Equals(task.Mount, StringComparison.OrdinalIgnoreCase)) == true;
         return mounted || storage.ShownSymbol() == StorageSymbol.Cloud ? task : null;
     }
@@ -36,7 +37,8 @@ public partial class MainWindow
     // While the backup runs, rclone already uploads; the folder is looked at every few seconds.
     private async void FollowRun()
     {
-        if (_scanning || _runner.Current is not { } run || DateTime.Now - _scanned < TimeSpan.FromSeconds(5)) return;
+        // A restore writes nothing to the storage.
+        if (_scanning || _runner.Current is not { Record.Restore: null } run || DateTime.Now - _scanned < TimeSpan.FromSeconds(5)) return;
         var task = _uploads.FirstOrDefault(u => u.RunId == run.Record.Id) ?? NewUpload(run.Record, run.Context.Progress.Target);
         if (task is null) return;
         _scanning = true;
@@ -58,13 +60,18 @@ public partial class MainWindow
 
     private async void OnRunFinished(RunRecord record, string folder)
     {
+        var storage = _data.Storages.FirstOrDefault(s => s.Id == record.StorageId);
+        // Set before anything else, so that the job row never shows green in between.
+        if (storage is not null && folder.Length > 0 && IsCloud(storage)) { record.Uploaded = false; _runner.Update(); }
+        else AfterBackup(record, trusted: false);
         var task = _uploads.FirstOrDefault(u => u.RunId == record.Id) ?? NewUpload(record, folder);
-        if (task is null) return;
+        // Nobody can watch the upload: it stays unconfirmed, the verify job asks the cloud itself.
+        if (task is null) { if (record.Uploaded == false) AfterBackup(record, trusted: false); return; }
         try { task.Add(await Task.Run(task.Scan)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Ui.Warn(this, ex.Message); }
         task.Running = false;
         task.Written = DateTimeOffset.Now;
-        if (task.TotalFiles == 0) return;
+        if (task.TotalFiles == 0) { if (record.Uploaded == false) UploadConfirmed(record); return; }
         if (!_uploads.Contains(task)) _uploads.Add(task);
         SaveUploads();
         ShowJobs();
@@ -85,10 +92,12 @@ public partial class MainWindow
         bool changed = false, finished = false;
         foreach (var task in _uploads.Where(u => !u.Complete).ToList())
         {
+            if (!_rclone.Enabled) { task.Connected = false; continue; }
             changed |= task.Update(message, DateTimeOffset.Now);
             if (!task.Complete) continue;
             finished = true;
             AddToLog(task);
+            if (_runner.History.FirstOrDefault(r => r.Id == task.RunId) is { } uploaded) UploadConfirmed(uploaded);
         }
         // Many small files finish one by one; the list is not written for each of them.
         if (finished || changed && DateTime.Now - _uploadsSaved > TimeSpan.FromSeconds(10)) SaveUploads();
@@ -102,6 +111,35 @@ public partial class MainWindow
         if (_runner.History.FirstOrDefault(r => r.Id == task.RunId) is not { LogFile.Length: > 0 } run) return;
         try { task.AppendTo(_runner.LogPath(run)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Ui.Warn(this, ex.Message); }
+    }
+
+    // The open uploads the selected row speaks for; one that is still being written ends with its backup.
+    private List<UploadTask> OpenUploads()
+    {
+        var chosen = Jobs.SelectedItem switch
+        {
+            UploadRow row => [row.Task],
+            JobRow { IsParent: true } job => _uploads.Where(u => u.JobId == job.Job.Id),
+            _ => [],
+        };
+        return chosen.Where(u => !u.Complete && !u.Running).ToList();
+    }
+
+    // ANCHOR CANCEL_UPLOAD: a hanging upload is no longer followed. Nothing is deleted, and the run stays unconfirmed.
+    private void CancelUploads(IReadOnlyList<UploadTask> tasks)
+    {
+        if (tasks.Count == 0 || !Ui.Confirm(this, L.Text("ConfirmCancelUpload", tasks[0].JobName))) return;
+        // It may have finished while the question was open.
+        foreach (var task in tasks.Where(t => !t.Complete))
+        {
+            if (!_uploads.Remove(task)) continue;
+            if (_uploadWindows.TryGetValue(task.Id, out var window)) window.Close();
+            if (_runner.History.FirstOrDefault(r => r.Id == task.RunId) is { } run)
+                _runner.Append(run, [new(MessageKind.Warning, L.Text("LogUploadAbandoned", task.Percent))]);
+        }
+        SaveUploads();
+        ShowJobs();
+        ShowHistory();
     }
 
     private void RemoveUpload(UploadTask task)

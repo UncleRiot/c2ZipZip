@@ -30,6 +30,8 @@ A backup is finished when the files are written to the drive. **The upload may t
 
 When everything is uploaded, the HTML log gets an *Upload* section and the job history an upload entry. A job turns red if files are missing at the target.
 
+Interruptions and continuations are recorded with time, percent and amount, in the live log and in the *Upload* section.
+
 ## Good to know
 
 - Keep rcloneWinLE running and the computer on until the upload has finished.

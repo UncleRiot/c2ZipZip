@@ -20,6 +20,8 @@ static class IgnoreChecks
         var run = new RunContext(default) { Job = job };
         run.Skip("LogFileSkipped", db, new IOException("x"));
         check(!run.HasWarnings && run.Progress.Skipped == 1, "ignored file is listed without warning");
+        check(new RunContext(default) { Job = new() { IgnoreRules = [new() { Path = @"C:\Gone", Kind = RuleKind.Exclude }] } } is var quiet
+            && !quiet.Missing(@"C:\Gone") && !quiet.HasWarnings && quiet.Missing(@"C:\Other") && quiet.HasWarnings, "a missing source can be ignored");
         run.Skip("LogFileSkipped", @"C:\Daten\a&b.txt", new IOException("x", unchecked((int)0x80070020)));
         check(run.HasWarnings, "other file still warns");
 

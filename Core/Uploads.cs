@@ -9,6 +9,21 @@ public enum UploadEventKind { Started, Uploaded, Failed, Missing }
 
 public sealed record UploadEvent(DateTimeOffset? At, UploadEventKind Kind, string Path);
 
+/// <summary>Why an upload stood still: no rclone, failed uploads, or nobody was watching.</summary>
+public enum UploadPauseKind { Lost, Failed, Closed }
+
+public sealed class UploadPause
+{
+    public UploadPauseKind Kind { get; set; }
+    public DateTimeOffset From { get; set; }
+    public int FromPercent { get; set; }
+    public long FromBytes { get; set; }
+    /// <summary>Null while it still stands.</summary>
+    public DateTimeOffset? To { get; set; }
+    public int ToPercent { get; set; }
+    public long ToBytes { get; set; }
+}
+
 /// <summary>One file of a run on its way into the cloud. Path: from the drive root, with '/'.</summary>
 public sealed class UploadFile
 {
@@ -33,12 +48,15 @@ public sealed class UploadFile
 public sealed class UploadTask
 {
     public const int MaxEvents = 500;
-    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(30), ClockSlack = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(30), ClockSlack = TimeSpan.FromMinutes(1),
+        Grace = TimeSpan.FromSeconds(10), Unwatched = TimeSpan.FromMinutes(2), Heartbeat = TimeSpan.FromSeconds(30);
 
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid RunId { get; set; }
     public Guid JobId { get; set; }
     public string JobName { get; set; } = "";
+    /// <summary>Own name of the upload; empty: named after the job.</summary>
+    public string Name { get; set; } = "";
     public Guid StorageId { get; set; }
     public string StorageName { get; set; } = "";
     /// <summary>Drive letter with colon.</summary>
@@ -54,6 +72,13 @@ public sealed class UploadTask
     public DateTimeOffset? Written { get; set; }
     public List<UploadFile> Files { get; set; } = [];
     public List<UploadEvent> Events { get; set; } = [];
+    public List<UploadPause> Pauses { get; set; } = [];
+    /// <summary>The last moment rclone answered, with the progress it had then.</summary>
+    public DateTimeOffset? LastSeen { get; set; }
+    public int LastPercent { get; set; }
+    public long LastBytes { get; set; }
+    private bool _watching;
+    private DateTimeOffset _flagged;
     /// <summary>Kept when the finished files are dropped from <see cref="Files"/>.</summary>
     public int TotalFiles { get; set; }
     public long TotalBytes { get; set; }
@@ -117,7 +142,39 @@ public sealed class UploadTask
         var drive = message?.Drives.FirstOrDefault(d => d.Mount.Equals(Mount, StringComparison.OrdinalIgnoreCase));
         Connected = drive is { Connected: true, Known: true };
         BytesPerSecond = Connected ? drive!.BytesPerSecond : null;
-        if (drive is null) return false;
+        if (!Connected) return Pause(UploadPauseKind.Lost, now) | (drive is not null && Match(drive, now));
+        bool changed = Match(drive!, now);
+        bool failing = Files.Any(f => f.Failed) && !Files.Any(f => f.Active);
+        changed |= failing && !Complete ? Pause(UploadPauseKind.Failed, now) : Resume(now);
+        if (!_watching && !failing && LastSeen is { } seen && now - seen > Unwatched)
+        {
+            Pauses.Add(new() { Kind = UploadPauseKind.Closed, From = seen, FromPercent = LastPercent, FromBytes = LastBytes, To = now, ToPercent = Percent, ToBytes = DoneBytes });
+            changed = true;
+        }
+        _watching = true;
+        if (!failing) (LastSeen, LastPercent, LastBytes) = (now, Percent, DoneBytes);
+        // So the last moment survives a shutdown.
+        if (now - _flagged >= Heartbeat) { _flagged = now; changed = true; }
+        return changed;
+    }
+
+    private bool Pause(UploadPauseKind kind, DateTimeOffset now)
+    {
+        if (Pauses.LastOrDefault() is { To: null } || LastSeen is not { } seen || now - seen < Grace) return false;
+        Pauses.Add(new() { Kind = kind, From = seen, FromPercent = LastPercent, FromBytes = LastBytes });
+        _watching = true;
+        return true;
+    }
+
+    private bool Resume(DateTimeOffset now)
+    {
+        if (Pauses.LastOrDefault() is not { To: null } pause) return false;
+        (pause.To, pause.ToPercent, pause.ToBytes) = (now, Percent, DoneBytes);
+        return true;
+    }
+
+    private bool Match(FeedDrive drive, DateTimeOffset now)
+    {
 
         var pending = new Dictionary<string, FeedUpload>(StringComparer.OrdinalIgnoreCase);
         foreach (var upload in drive.Uploads) pending.TryAdd(upload.Path, upload);
@@ -171,6 +228,16 @@ public sealed class UploadTask
         return true;
     }
 
+    /// <summary>Interruption and continuation as separate lines, each with time, percent and amount.</summary>
+    public IEnumerable<(DateTimeOffset At, string Text)> PauseLines(Func<long, string> size)
+    {
+        foreach (var pause in Pauses)
+        {
+            yield return (pause.From, L.Text("UploadPause" + pause.Kind, pause.FromPercent, size(pause.FromBytes)));
+            if (pause.To is { } to) yield return (to, L.Text("UploadResumed", pause.ToPercent, size(pause.ToBytes)));
+        }
+    }
+
     /// <summary>Appends the upload to the log of its run.</summary>
     public void AppendTo(string logFile)
     {
@@ -189,6 +256,13 @@ public sealed class UploadTask
             html.Append($"<p class=\"Error\">{E(L.Text("LogUploadMissing", missing.Count))}</p>\n<ul>\n");
             foreach (var file in missing) html.Append($"<li class=\"Error\">{E(file.Path)}</li>\n");
             html.Append("</ul>\n");
+        }
+        if (Pauses.Count > 0)
+        {
+            html.Append($"<h2>{E(L.Text("LogUploadPauses"))}</h2>\n<table>\n");
+            foreach (var line in PauseLines(Format.Size))
+                html.Append($"<tr><td>{E(line.At.LocalDateTime.ToString("G"))}</td><td>{E(line.Text)}</td></tr>\n");
+            html.Append("</table>\n");
         }
         File.AppendAllText(logFile, html.ToString());
     }

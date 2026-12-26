@@ -13,14 +13,16 @@ public sealed record BackupSet(Guid JobId, string JobName, long RunId, long Chai
 // ANCHOR BACKUP_SETS: what the catalogs know about a storage, and expiring sets by hand.
 public static class BackupSets
 {
-    /// <summary>All sets on a storage, newest first. A run that is still working is left out.</summary>
-    public static List<BackupSet> List(string catalogFolder, Guid storage, IReadOnlyList<JobDefinition> jobs, IReadOnlySet<Guid> running)
+    /// <summary>All sets on a storage, newest first. A run that is still working is left out, or with skipRunning its whole job.</summary>
+    public static List<BackupSet> List(string catalogFolder, Guid storage, IReadOnlyList<JobDefinition> jobs, IReadOnlySet<Guid> running, bool skipRunning = false)
     {
         var sets = new List<BackupSet>();
         if (!Directory.Exists(catalogFolder)) return sets;
         foreach (string file in Directory.EnumerateFiles(catalogFolder, "*.db"))
         {
             if (!Guid.TryParse(Path.GetFileNameWithoutExtension(file), out var jobId)) continue;
+            // The catalog of a working backup can be locked for a long time.
+            if (skipRunning && running.Contains(jobId)) continue;
             using var catalog = new Catalog(file);
             var job = jobs.FirstOrDefault(j => j.Id == jobId);
             // A deleted job has no retention any more; its folder name stands for it.

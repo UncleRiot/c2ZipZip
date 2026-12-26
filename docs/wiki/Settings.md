@@ -6,9 +6,12 @@
 |---|---|
 | Language | Automatic, German or English |
 | Theme | Dark or light |
-| Naming scheme | Folder name of each run. Placeholders: `{Auftrag}` (job), `{Typ}` (full/incremental), `{Datum}` (date), `{Zeit}` (time), `{Nr}` (number) |
+| Naming scheme | Folder name of each run. Placeholders: `{Job}`, `{Type}` (full/incremental), `{Date}`, `{Time}`, `{No}` (number) |
 | Folder separator | Replaces characters such as `:` and `\` in job folder names |
-| Folders | Where settings, catalog, logs, settings backups and default backups are kept. Without a drive letter they count from the program folder. |
+| Wait for a disconnected storage | How long a backup waits for its storage to come back; `0` = it fails at once |
+| Continue a broken-off backup | See [Backup jobs](Backup-Jobs#interruptions) |
+| Restore: staging and threshold | See [Restoring from the cloud](Getting-Your-Data-Back#restoring-from-the-cloud) |
+| Folders | Where settings, catalog, logs, settings backups, default backups and staged ZIPs are kept. Without a drive letter they count from the program folder. |
 | Connect to rcloneWinLE | See [Cloud backup](Cloud-Backup-with-rcloneWinLE) |
 | Overdue backups | Jobs turn red after this many days; `0` switches it off |
 

@@ -8,7 +8,7 @@ public static class SettingsArchive
 {
     private static readonly (string Name, Func<AppFolders, string> Folder, string Pattern, Regex Allowed)[] Parts =
     [
-        ("settings", f => f.Settings, "*.json", new Regex(@"^(settings|jobs|history|uploads)\.json$")),
+        ("settings", f => f.Settings, "*.json", new Regex(@"^(settings|jobs|history|uploads|verify)\.json$")),
         ("catalog", f => f.Catalog, "*.db", new Regex(@"^[0-9a-fA-F-]{36}\.db$")),
         ("logs", f => f.Logs, "*.html", new Regex(@"^[\w-]+\.html$")),
     ];

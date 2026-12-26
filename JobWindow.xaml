@@ -11,11 +11,13 @@
         </StackPanel>
         <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
             <Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
             <Label Content="{local:Loc Name}" Target="{Binding ElementName=NameBox}" VerticalAlignment="Center" />
             <TextBox x:Name="NameBox" Grid.Column="1" MaxLength="80" TextChanged="OnNameChanged" Margin="0,0,0,6" />
             <Label Grid.Row="1" Content="{local:Loc Description}" Target="{Binding ElementName=DescriptionBox}" VerticalAlignment="Center" />
             <TextBox x:Name="DescriptionBox" Grid.Row="1" Grid.Column="1" MaxLength="200" />
+            <CheckBox x:Name="VerifyCheck" Grid.Row="2" Content="{local:Loc JobTypeVerify}" ToolTip="{local:Loc VerifyCheckHint}" VerticalAlignment="Center" Margin="4,6,0,0" Click="OnVerifyChecked" />
+            <TextBox x:Name="VerifyBox" Grid.Row="2" Grid.Column="1" MaxLength="100" Margin="0,6,0,0" LostFocus="OnVerifyLeft" />
         </Grid>
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -30,7 +32,10 @@
             <Border Style="{StaticResource Card}" Margin="0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{local:Loc Sources}" FontSize="20" Margin="0,0,0,10" />
-                    <Button DockPanel.Dock="Bottom" Style="{StaticResource DialogButton}" Content="{local:Loc EditSources}" HorizontalAlignment="Right" Margin="0,8,0,0" Click="OnEditSources" />
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button Style="{StaticResource DialogButton}" Content="{local:Loc AddProfiles}" Click="OnAddLists" />
+                        <Button Style="{StaticResource DialogButton}" Content="{local:Loc EditSources}" Click="OnEditSources" />
+                    </StackPanel>
                     <TabControl>
                         <TabItem Header="{local:Loc TabOverview}">
                             <DockPanel>

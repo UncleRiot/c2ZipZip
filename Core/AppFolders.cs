@@ -13,6 +13,7 @@ public sealed class AppFolders
     public string Logs { get; set; } = "Logs";
     public string SettingsBackup { get; set; } = "Settings-Backup";
     public string Backups { get; set; } = "Backups";
+    public string Staging { get; set; } = "Staging";
 
     public static string Root { get; } = AppContext.BaseDirectory.TrimEnd('\\', '/');
 
@@ -37,6 +38,7 @@ public sealed class AppFolders
         if (string.IsNullOrWhiteSpace(folders.Logs)) folders.Logs = defaults.Logs;
         if (string.IsNullOrWhiteSpace(folders.SettingsBackup)) folders.SettingsBackup = defaults.SettingsBackup;
         if (string.IsNullOrWhiteSpace(folders.Backups)) folders.Backups = defaults.Backups;
+        if (string.IsNullOrWhiteSpace(folders.Staging)) folders.Staging = defaults.Staging;
         return folders;
     }
 

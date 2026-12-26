@@ -19,6 +19,26 @@
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
+    <DrawingImage x:Key="IconNavOverview">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 32,32 0,32 Z" />
+                <GeometryDrawing Geometry="M4,7 L28,7 28,28 4,28 Z M4,13 L28,13 M10,3 L10,9 M22,3 L22,9"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen></GeometryDrawing>
+                <GeometryDrawing Brush="#FFFFFF" Geometry="M9,17 L12,17 12,20 9,20 Z M15,17 L18,17 18,20 15,20 Z M21,17 L24,17 24,20 21,20 Z M9,22 L12,22 12,25 9,25 Z M15,22 L18,22 18,25 15,25 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <!-- ANCHOR RESTORE_ICON: the folder of IconNewJob with the arrow of the app icon (docs/symbol/compose.ps1), turned outwards. -->
+    <DrawingImage x:Key="IconRestore">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 32,32 0,32 Z" />
+                <GeometryDrawing Brush="#F7C66B" Geometry="M3,8 L12,8 15,11 3,11 Z" />
+                <GeometryDrawing Brush="#F2A93B" Geometry="M3,11 L25,11 25,27 3,27 Z" />
+                <GeometryDrawing Brush="#3B8EDB" Geometry="M17.25,19.5 C16,11 20,5.75 24.25,6 L24.25,2.25 31,9.25 24.25,16.25 24.25,12.25 C21.75,12.5 21,15 21.75,19.5 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
     <DrawingImage x:Key="IconCopy">
         <DrawingImage.Drawing>
             <DrawingGroup>
@@ -78,6 +98,15 @@
             <DrawingGroup>
                 <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 32,32 0,32 Z" />
                 <GeometryDrawing Geometry="M7,3 L20,3 26,9 26,29 7,29 Z M11,13 L22,13 M11,18 L22,18 M11,23 L17,23"><GeometryDrawing.Pen><Pen Brush="#8A929B" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen></GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="IconVerify">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 32,32 0,32 Z" />
+                <GeometryDrawing Geometry="M5,3 L18,3 24,9 24,13 M12,29 L5,29 5,3 M9,13 L16,13 M9,18 L12,18"><GeometryDrawing.Pen><Pen Brush="#8A929B" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" /></GeometryDrawing.Pen></GeometryDrawing>
+                <GeometryDrawing Geometry="M20,15 A6,6 0 1 1 19.99,15 Z M24.5,25.5 L29,30"><GeometryDrawing.Pen><Pen Brush="#4F9BE0" Thickness="3" StartLineCap="Round" EndLineCap="Round" /></GeometryDrawing.Pen></GeometryDrawing>
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>
@@ -218,6 +247,15 @@
                 <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 32,32 0,32 Z" />
                 <GeometryDrawing Brush="#8A929B" Geometry="M16,2 A14,14 0 1 1 15.99,2 Z" />
                 <GeometryDrawing Brush="#FFFFFF" Geometry="M11,11 L21,11 21,21 11,21 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+    <DrawingImage x:Key="IconStatusHeld">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M0,0 L32,0 32,32 0,32 Z" />
+                <GeometryDrawing Brush="#8A929B" Geometry="M16,2 A14,14 0 1 1 15.99,2 Z" />
+                <GeometryDrawing Brush="#FFFFFF" Geometry="M11,10 L14,10 14,22 11,22 Z M18,10 L21,10 21,22 18,22 Z" />
             </DrawingGroup>
         </DrawingImage.Drawing>
     </DrawingImage>

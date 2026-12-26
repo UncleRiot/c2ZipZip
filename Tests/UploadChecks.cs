@@ -49,6 +49,21 @@ static class UploadChecks
 
         task = New();
         task.Update(Feed(true, [new("c2/a.zip", start, true), new("c2/b.zip", start, true)]), start.AddSeconds(1));
+        task = New();
+        task.Update(Feed(true, null), start);
+        task.Update(null, start.AddSeconds(3));
+        check(task.Pauses.Count == 0, "a short gap is no interruption");
+        task.Update(null, start.AddSeconds(20));
+        check(task.Pauses is [{ Kind: UploadPauseKind.Lost, To: null }] && task.Pauses[0].From == start, "interruption starts when rclone was last seen");
+        task.Update(Feed(true, null), start.AddMinutes(10));
+        check(task.Pauses is [{ To: not null }] && task.Pauses[0].To == start.AddMinutes(10), "continuation is recorded");
+        task = New();
+        task.LastSeen = start;
+        task.Update(Feed(true, null), start.AddHours(1));
+        check(task.Pauses is [{ Kind: UploadPauseKind.Closed, To: not null }], "time without the program is named as such");
+
+        task = New();
+        task.Update(Feed(true, [new("c2/a.zip", start, true), new("c2/b.zip", start, true)]), start.AddSeconds(1));
         string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".html");
         task.AppendTo(file);
         check(File.ReadAllText(file).Contains("<h2>"), "upload section in the log");
