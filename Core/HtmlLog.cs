@@ -56,7 +56,7 @@ public static class HtmlLog
         void Row(string key, string value, string css = "") => html.Append($"<tr><td>{E(L.Text(key))}</td><td class=\"{css}\">{E(value)}</td></tr>\n");
         Row("ColumnJobStatus", L.Text("Status" + record.Status), record.Status.ToString());
         var restore = record.Restore;
-        Row(restore is null ? "ColumnBackupMethod" : "ColumnJobType", L.Text(record.TypeKey) + (restore is null ? " · " + L.Text("Compression" + record.Compression) : ""));
+        Row(restore is null ? "ColumnBackupMethod" : "ColumnJobType", L.Text(record.TypeKey) + (restore is null && record.Type != RunType.Mirror ? " · " + L.Text("Compression" + record.Compression) : ""));
         Row("ColumnStorage", record.StorageName);
         if (restore is not null)
         {

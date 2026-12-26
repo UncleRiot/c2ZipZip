@@ -90,12 +90,13 @@ public sealed class RestoreEngine(string catalogFolder, StagingOptions? staging 
         {
             var runs = catalog.Runs();
             // A rebuilt catalog may give the number of a run to another one.
-            var run = runs.FirstOrDefault(r => r.Id == job.RunId && r.Started == job.RunStarted) ?? runs.FirstOrDefault(r => r.Started == job.RunStarted)
+            // A mirror keeps its number but every run gives it a new time.
+            var run = runs.FirstOrDefault(r => r.Id == job.RunId && (r.Started == job.RunStarted || r.Type == RunType.Mirror)) ?? runs.FirstOrDefault(r => r.Started == job.RunStarted)
                 ?? throw new IOException(L.Text("ErrorSetGone"));
             string jobFolder = Path.Combine(storage.Path, run.Folder.Split('\\')[0]);
             if (job.Target.Length > 0 && (job.Target.Equals(jobFolder, StringComparison.OrdinalIgnoreCase) || Selection.IsBelow(job.Target, jobFolder)))
                 throw new IOException(L.Text("ErrorRestoreIntoBackup", jobFolder));
-            if (!runs.Any(r => r.Chain == run.Chain && r.Id <= run.Id && r.Type == RunType.Full && r.IsComplete)) context.Warn(L.Text("LogRestoreNoFull"));
+            if (!runs.Any(r => r.Chain == run.Chain && r.Id <= run.Id && r.Type != RunType.Incremental && r.IsComplete)) context.Warn(L.Text("LogRestoreNoFull"));
             files = catalog.StateAt(run.Id).Where(f => Selection.IsIncluded(job.Rules, f.Path)).ToList();
             folders = runs.ToDictionary(r => r.Id, r => Path.Combine(storage.Path, r.Folder));
             if (staging is not null)

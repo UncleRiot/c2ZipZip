@@ -205,6 +205,7 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <DataGridTextColumn Header="{local:Loc ColumnFactor}" local:ColumnLayout.Id="ColumnFactor" Width="80" Binding="{Binding FactorText}" SortMemberPath="Factor" local:ColumnLayout.Hint="{local:Loc HintFactor}" />
+                            <DataGridTextColumn Header="{local:Loc ColumnComment}" local:ColumnLayout.Id="ColumnComment" Width="260" Binding="{Binding CommentText}" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock x:Name="NoSetsHint" Style="{StaticResource EmptyHint}" Text="{local:Loc NoSets}" />

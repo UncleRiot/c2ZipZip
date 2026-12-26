@@ -5,12 +5,16 @@ using System.Security.Cryptography;
 
 namespace C2ZipZip.Core;
 
-// ANCHOR BACKUP_ENGINE: one run. Existing backups are never changed; only new files are written.
-public sealed class BackupEngine(string catalogFolder, string nameScheme, string separator = BackupEngine.DefaultSeparator)
+// ANCHOR BACKUP_ENGINE: one run. Existing backups are never changed; only new files are written. A mirror: see MIRROR.
+public sealed partial class BackupEngine(string catalogFolder, string nameScheme, string separator = BackupEngine.DefaultSeparator)
 {
     public const string DefaultScheme = "{Datum}_{Zeit}_{Typ}";
 
     public BackupRecovery Recovery { get; init; } = BackupRecovery.Default;
+    /// <summary>The storage is a cloud: a mirror does not look up there what it already copied, see MIRROR_ACCESS.</summary>
+    public bool Cloud { get; init; }
+    /// <summary>The newest backup of a job stays, see KEPT_SETS.</summary>
+    public bool KeepNewest { get; init; } = true;
     /// <summary>For the checks: a target that fails, and a short pause.</summary>
     internal Func<string, Stream>? CreateZip { get; init; }
     internal TimeSpan Settle { get; init; } = TimeSpan.FromSeconds(2);
@@ -55,9 +59,16 @@ public sealed class BackupEngine(string catalogFolder, string nameScheme, string
         if (!File.Exists(catalogFile)) RestoreCatalog(job.Id, storage.Path, catalogFile);
         using var catalog = new Catalog(catalogFile);
 
+        catalog.SetMeta("job", job.Id.ToString());
+        // A mirror has its own folder and leaves the job folder alone.
+        if (job.Mirror)
+        {
+            Mirror(job, storage, record, context, catalog, catalogFile);
+            return;
+        }
+        if (record.Type == RunType.Mirror) record.Type = RunType.Incremental;
         string jobFolder = catalog.Meta("folder") ?? NewJobFolder(storage.Path, job, separator);
         catalog.SetMeta("folder", jobFolder);
-        catalog.SetMeta("job", job.Id.ToString());
 
         // An incremental needs a complete full backup on the same target that is still there.
         var runs = catalog.Runs();
@@ -268,7 +279,7 @@ public sealed class BackupEngine(string catalogFolder, string nameScheme, string
         context.Progress.File = context.Progress.TargetFile = "";
         // Older backups may hold the last copy of a missing source.
         if (sourceMissing) context.Note(L.Text("LogRetentionPaused"));
-        else if (status is RunStatus.Success or RunStatus.Warnings) Retention.Apply(job, storage, catalog, DateTime.Now, context);
+        else if (status is RunStatus.Success or RunStatus.Warnings) Retention.Apply(job, storage, catalog, DateTime.Now, context, KeepNewest);
         if (record.Status == RunStatus.Success && context.HasWarnings) record.Status = RunStatus.Warnings;
         catalog.Dispose();
         CopyCatalog(catalogFile, Path.Combine(storage.Path, jobFolder, Catalog.TargetName), context, record);
@@ -313,19 +324,20 @@ public sealed class BackupEngine(string catalogFolder, string nameScheme, string
         path.Equals(parent, StringComparison.OrdinalIgnoreCase) || path.StartsWith(parent.TrimEnd('\\') + '\\', StringComparison.OrdinalIgnoreCase);
 
     // Source errors skip the file; errors while writing the target end the run.
-    private static void CopyFile(SourceFile file, string target, ZipSet? zips, Catalog catalog, long run, byte[][] buffers, RunContext context, RunRecord record)
+    // Mirror workers call this side by side: the catalog guards itself and the messages, the progress its byte count.
+    private static bool CopyFile(SourceFile file, string target, ZipSet? zips, Catalog catalog, long run, byte[][] buffers, RunContext context, RunRecord record, Action? replace = null, string? place = null)
     {
         FileStream source;
         try { source = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            context.Skip("LogFileSkipped", file.Path, ex);
-            return;
+            lock (catalog) context.Skip("LogFileSkipped", file.Path, ex);
+            return false;
         }
         using (source)
         {
             long length = source.Length;
-            string relative = RelativeName(file.Path);
+            string relative = place ?? RelativeName(file.Path);
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             long done = 0;
             Exception? readError = null;
@@ -345,7 +357,7 @@ public sealed class BackupEngine(string catalogFolder, string nameScheme, string
                 context.Token.ThrowIfCancellationRequested();
                 output.Write(buffer, 0, count);
                 done += count;
-                context.Progress.Bytes += count;
+                lock (context.Progress) context.Progress.Bytes += count;
                 if (zips is not null) context.Progress.TargetBytes = zips.Written;
             }
 
@@ -407,9 +419,10 @@ public sealed class BackupEngine(string catalogFolder, string nameScheme, string
             if (zips is null)
             {
                 stored = relative;
-                string destination = Path.Combine(target, relative);
+                // A mirror writes beside the old file and swaps afterwards.
+                string destination = Path.Combine(target, relative) + (replace is null ? "" : PartSuffix);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                context.Progress.TargetFile = destination;
+                context.Progress.TargetFile = Path.Combine(target, relative);
                 bool complete = false;
                 try
                 {
@@ -423,7 +436,7 @@ public sealed class BackupEngine(string catalogFolder, string nameScheme, string
                     // With the storage gone this fails too; the first error is the one that counts.
                     if (!complete) try { File.Delete(destination); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 }
-                if (complete) record.WrittenBytes += done;
+                if (complete) lock (catalog) record.WrittenBytes += done;
             }
             else
             {
@@ -452,12 +465,17 @@ public sealed class BackupEngine(string catalogFolder, string nameScheme, string
 
             if (readError is not null)
             {
-                context.Skip(zips is null ? "LogFileSkipped" : "LogFileBroken", file.Path, readError);
-                return;
+                lock (catalog) context.Skip(zips is null ? "LogFileSkipped" : "LogFileBroken", file.Path, readError);
+                return false;
             }
-            if (done != length) context.Changed(file.Path);
-            catalog.AddFile(run, file.Path, file.State, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant(), stored, entry, parts);
-            context.Progress.Files++;
+            replace?.Invoke();
+            lock (catalog)
+            {
+                if (done != length) context.Changed(file.Path);
+                catalog.AddFile(run, file.Path, file.State, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant(), stored, entry, parts);
+                context.Progress.Files++;
+            }
+            return true;
         }
     }
 

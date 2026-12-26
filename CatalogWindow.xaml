@@ -27,6 +27,13 @@
             </TreeView>
             <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitter}" />
             <DataGrid x:Name="Contents" local:ColumnLayout.Key="Contents" Grid.Column="2" Style="{StaticResource Table}">
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow" BasedOn="{StaticResource TableRow}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding OnlyInTarget}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
                 <DataGrid.Columns>
                     <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="280" SortMemberPath="Name">
                         <DataGridTemplateColumn.CellTemplate>

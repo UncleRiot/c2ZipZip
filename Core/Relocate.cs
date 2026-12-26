@@ -39,7 +39,7 @@ public static class Relocate
             try
             {
                 using var transaction = catalog.Begin();
-                foreach (var run in catalog.Runs().Where(r => r.StorageId == storage.Id && r.Folder.StartsWith(old + '\\', StringComparison.OrdinalIgnoreCase)))
+                foreach (var run in catalog.Runs().Where(r => r.StorageId == storage.Id && (r.Folder.Equals(old, StringComparison.OrdinalIgnoreCase) || r.Folder.StartsWith(old + '\\', StringComparison.OrdinalIgnoreCase))))
                     catalog.SetFolder(run.Id, newName + run.Folder[old.Length..]);
                 catalog.SetMeta("folder", newName);
                 transaction.Commit();
@@ -129,9 +129,14 @@ public static class Relocate
         {
             using var catalog = new Catalog(database);
             foreach (var run in catalog.Runs().Where(r => r.StorageId == storage.Id))
+            {
                 foreach (string name in catalog.Written(run.Id))
                     Add(Path.Combine(run.Folder, name));
+                if (run.Type == RunType.Mirror) Add(Path.Combine(run.Folder, Catalog.TargetName));
+            }
             if (catalog.Meta("folder") is { } folder) Add(Path.Combine(folder, Catalog.TargetName));
+            if (catalog.Meta("versions") is { } versions)
+                foreach (var version in catalog.Versions()) Add(Path.Combine(versions, version.Stored));
         }
 
         if (Directory.Exists(catalogFolder))

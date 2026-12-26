@@ -13,13 +13,16 @@ public partial class MainWindow
     private StorageTarget? OpenStorage => _data.Storages.FirstOrDefault(s => s.Id == _openStorage);
     private List<SetRow> SelectedSets => Sets.SelectedItems.OfType<SetRow>().ToList();
 
-    private bool CanExpire => OpenStorage is not null && SelectedSets.Count > 0 && SelectedSets.All(r => !_runner.IsActive(r.Set.JobId) && !_runner.IsReading(r.Set.JobId));
+    private bool CanNote => OpenStorage is not null && SelectedSets.Count > 0 && SelectedSets.All(r => !_runner.IsActive(r.Set.JobId) && !_runner.IsReading(r.Set.JobId));
+    private bool CanExpire => CanNote && !SelectedSets.Any(r => r.Set.Protected);
+    private bool CanKeep(bool keep) => CanNote && SelectedSets.Any(r => r.Set.Kept != keep);
+    private bool CanComment => CanNote && SelectedSets.Count == 1;
     private bool CanShowContents => OpenStorage is not null && SelectedSets.Count == 1;
 
     private List<BackupSet> ReadSets(Guid storage)
     {
         var running = new HashSet<Guid>(_data.Jobs.Where(j => _runner.IsRunning(j.Id)).Select(j => j.Id));
-        return BackupSets.List(AppFolders.Resolve(_folders.Catalog), storage, _data.Jobs, running);
+        return BackupSets.List(AppFolders.Resolve(_folders.Catalog), storage, _data.Jobs, running, keepNewest: _settings.KeepNewest);
     }
 
     private void OpenSets(StorageTarget? storage)
@@ -52,6 +55,30 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException) { Ui.Warn(this, ex.Message); }
     }
 
+    private void KeepSets(bool keep)
+    {
+        if (OpenStorage is { } storage && CanKeep(keep)) Note(storage, SelectedSets, set => BackupSets.Note(AppFolders.Resolve(_folders.Catalog), storage, set, kept: keep));
+    }
+
+    private void CommentSet()
+    {
+        if (OpenStorage is not { } storage || !CanComment) return;
+        var rows = SelectedSets;
+        var dialog = new CommentWindow(rows[0].Set.Comment) { Owner = this };
+        if (dialog.ShowDialog() == true) Note(storage, rows, set => BackupSets.Note(AppFolders.Resolve(_folders.Catalog), storage, set, comment: dialog.Comment));
+    }
+
+    private void Note(StorageTarget storage, List<SetRow> rows, Func<BackupSet, IReadOnlyList<RunMessage>> change)
+    {
+        try
+        {
+            var messages = rows.SelectMany(r => change(r.Set)).ToList();
+            if (messages.Count > 0) Ui.Warn(this, string.Join('\n', messages.Select(m => m.Text)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException) { Ui.Warn(this, ex.Message); }
+        ShowSets();
+    }
+
     // ANCHOR MANUAL_EXPIRY: dependent sets are shown and the user decides; deleting is immediate.
     private void Expire()
     {
@@ -70,11 +97,13 @@ public partial class MainWindow
         string text = L.Text("ConfirmExpire", remove.Count, Ui.Size(remove.Sum(s => s.Size)));
         var losing = BackupSets.LosingLastFull(remove, all);
         if (losing.Count > 0) text = L.Text("WarnLastFull", string.Join(", ", losing)) + "\n\n" + text;
+        var mirrors = remove.Where(s => s.Type == RunType.Mirror).Select(s => s.JobName).Distinct().ToList();
+        if (mirrors.Count > 0) text = L.Text("WarnMirrorExpire", string.Join(", ", mirrors)) + "\n\n" + text;
         if (!Ui.Confirm(this, text)) return;
 
         Mouse.OverrideCursor = Cursors.Wait;
         IReadOnlyList<RunMessage> messages = [];
-        try { messages = BackupSets.Delete(AppFolders.Resolve(_folders.Catalog), storage, remove); }
+        try { messages = BackupSets.Delete(AppFolders.Resolve(_folders.Catalog), storage, remove, _settings.KeepNewest); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
         {
             messages = [new(MessageKind.Error, ex.Message)];

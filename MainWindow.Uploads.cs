@@ -44,7 +44,8 @@ public partial class MainWindow
         _scanning = true;
         try
         {
-            var found = await Task.Run(task.Scan);
+            var written = run.Context.Progress.Written;
+            var found = await Task.Run(() => written is null ? task.Scan() : task.Listed(written));
             if (found.Count == 0 || !task.Running) return;
             task.Add(found);
             if (!_uploads.Contains(task))
@@ -58,8 +59,9 @@ public partial class MainWindow
         finally { _scanning = false; _scanned = DateTime.Now; }
     }
 
-    private async void OnRunFinished(RunRecord record, string folder)
+    private async void OnRunFinished(RunRecord record, RunProgress progress)
     {
+        string folder = progress.Target;
         var storage = _data.Storages.FirstOrDefault(s => s.Id == record.StorageId);
         // Set before anything else, so that the job row never shows green in between.
         if (storage is not null && folder.Length > 0 && IsCloud(storage)) { record.Uploaded = false; _runner.Update(); }
@@ -67,7 +69,8 @@ public partial class MainWindow
         var task = _uploads.FirstOrDefault(u => u.RunId == record.Id) ?? NewUpload(record, folder);
         // Nobody can watch the upload: it stays unconfirmed, the verify job asks the cloud itself.
         if (task is null) { if (record.Uploaded == false) AfterBackup(record, trusted: false); return; }
-        try { task.Add(await Task.Run(task.Scan)); }
+        var written = progress.Written;
+        try { task.Add(await Task.Run(() => written is null ? task.Scan() : task.Listed(written))); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Ui.Warn(this, ex.Message); }
         task.Running = false;
         task.Written = DateTimeOffset.Now;

@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace C2ZipZip.Core;
 
-public enum RunType { Full, Incremental }
+public enum RunType { Full, Incremental, Mirror }
 public enum RunStatus { Running, Success, Warnings, Failed, Canceled }
 
 /// <summary>One entry of the job history. The files of a run live in the catalog, not here.</summary>

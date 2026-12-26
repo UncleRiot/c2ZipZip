@@ -269,6 +269,8 @@
     <Style x:Key="SetTableRow" TargetType="DataGridRow" BasedOn="{StaticResource TableRow}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsExpired}" Value="True"><Setter Property="Foreground" Value="{DynamicResource InfoBrush}" /></DataTrigger>
+            <!-- Green: will not be deleted, see KEPT_SETS. -->
+            <DataTrigger Binding="{Binding IsProtected}" Value="True"><Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" /></DataTrigger>
         </Style.Triggers>
     </Style>
 

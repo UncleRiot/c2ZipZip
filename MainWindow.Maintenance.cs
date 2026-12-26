@@ -14,7 +14,10 @@ public partial class MainWindow
         L.Select(_settings.Language);
         ThemeManager.Apply(_settings.Design);
         _rclone.Enabled = _settings.ConnectRclone;
+        _runner.Prune();
         ShowJobs(); // the overdue limit may have changed
+        ShowHistory();
+        ShowSets();
         try { _store.Save(_settings); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

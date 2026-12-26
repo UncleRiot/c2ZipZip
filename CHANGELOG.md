@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.4.72 (2026-12-26)
+- Upload nach einem Spiegel-Lauf: Verfolgt werden nur noch die in diesem Lauf geschriebenen Dateien, nicht mehr der ganze Spiegelordner. „lädt hoch“ endet damit früher, und das Spiegeln wird nicht mehr durch ständiges Einlesen des Ziels gebremst.
+
+## 0.4.71 (2026-12-26)
+- Spiegeln in die Cloud kopiert bis zu 8 kleine Dateien (bis 8 MB) gleichzeitig; größere weiterhin einzeln. Ordner, Festplatten und NAS wie bisher.
+
+## 0.4.70 (2026-12-26)
+- Spiegeln in die Cloud verlässt sich auf den Katalog: Unveränderte Dateien werden nicht mehr im Ziel nachgesehen. Direkt im Ziel gelöschte Dateien werden dort erst wieder kopiert, wenn sich die Quelle ändert. Ordner, Festplatten und NAS prüfen weiter.
+
+## 0.4.69 (2026-12-26)
+- Geändert: Geschützt wird die aktuellste Sicherung je Auftrag und Speicher (samt allem, worauf sie aufbaut), nicht mehr die älteste. Die Einstellung heißt „Aktuellste Sicherung immer aufbewahren“ und ist ab Werk eingeschaltet.
+
+## 0.4.68 (2026-12-26)
+- Rechtsklick auf Auftrag, Teil oder Verlaufseintrag: „Auftragsverlauf“ öffnet den Verlauf dieses Auftrags in einem eigenen Fenster.
+- Backup-Sätze lassen sich aufbewahren (kein automatisches und kein manuelles Löschen) und kommentieren; neue Spalte „Kommentar“. Aufbewahrte Sätze sind grün.
+- Ein Spiegel ist von Anfang an aufbewahrt und damit grün statt rot.
+- Neue Einstellung „Älteste Sicherung immer aufbewahren“, ab Werk eingeschaltet.
+- Neue Einstellung für die Aufbewahrung von Auftragsverlauf und Protokollen (0 = unbegrenzt, Vorgabe). Der jeweils letzte Lauf bleibt.
+- Ältere Programmversionen kennen „Aufbewahren“ nicht und löschen solche Sätze wie gewohnt.
+
+## 0.4.67 (2026-12-26)
+- Spiegeln greift je Datei seltener auf das Ziel zu: Neue Dateien werden direkt geschrieben, jeder Ordner wird nur einmal geprüft. Das hilft vor allem bei Cloud-Laufwerken mit vielen kleinen Dateien.
+
+## 0.4.66 (2026-12-26)
+- Die Spalte „Auftragstyp“ unterscheidet bei Aufträgen „Sicherung“, „Sicherung (kompr.)“ und „Spiegel“.
+
+## 0.4.65 (2026-12-26)
+- Spiegeln: Der Unterordner im Speicher ist frei wählbar (Vorgabe: Auftragsname). Ziel- und Versionsordner werden auf der Seite „Sicherungsart“ angezeigt.
+- Alte Versionen liegen jetzt unter „Versions\<Unterordner>“ im Speicher.
+- Bei genau einem Quellordner liegt sein Inhalt direkt im Unterordner.
+- Ein Ordner, in dem schon etwas anderes liegt, wird nicht als Ziel angenommen.
+- Der Spiegel-Satz ist rot, und „Ablauf“ weist vor dem Löschen darauf hin.
+- Vorhandene Spiegel bleiben in ihrem Ordner und in ihrem Aufbau.
+
+## 0.4.64 (2026-12-26)
+- Sicherungsoptionen neu aufgeteilt: Allgemein, Zeitplan, Speicher, Sicherungsart, Aufbewahrung, Verify, Warnungen. „Sicherungsart“ und „Aufbewahrung“ sind eigene Seiten.
+
+## 0.4.63 (2026-12-26)
+- Spiegeln: Alte Versionen lassen sich zusätzlich nach Anzahl je Datei begrenzen, unabhängig von den Tagen (0 = unbegrenzt).
+
+## 0.4.62 (2026-12-26)
+- Neue Sicherungsart „Spiegeln“ (Sicherungsoptionen, Seite Speicher): Der Zielordner zeigt den aktuellen Stand der Quellen als normale Dateien, ohne ZIP. Kopiert wird nur Neues und Geändertes, im Ziel wird nichts gelöscht.
+- Überschriebene Dateien wandern in einen Versionsordner neben dem Spiegel und werden dort 30 Tage aufbewahrt (je Auftrag einstellbar, 0 = unbegrenzt).
+- Im Inhalt des Backup-Satzes sind Dateien, die es in der Quelle nicht mehr gibt, orange markiert.
+- Ein Katalog mit Spiegelsicherung lässt sich mit älteren Programmversionen nicht lesen.
+
 ## 0.4.61 (2026-12-26)
 - Ein gelungener Verify heißt jetzt „Erfolgreich“ statt „Bestanden“.
 

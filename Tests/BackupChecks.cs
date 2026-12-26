@@ -143,7 +143,10 @@ static class BackupChecks
             using (var catalog = new Catalog(engine.CatalogFile(job.Id)))
             {
                 var context = new RunContext(default);
+                var latest = catalog.Runs().Last(r => r.IsComplete);
                 Retention.Apply(job, storage, catalog, new DateTime(2030, 1, 1), context);
+                check(catalog.Runs().Any(r => r.Id == latest.Id), "the newest backup stays");
+                Retention.Apply(job, storage, catalog, new DateTime(2030, 1, 1), context, keepNewest: false);
                 var left = catalog.Runs();
                 check(left.Count > 0 && left.Select(r => r.Chain).Distinct().Count() == 1 && left[0].Type == RunType.Full, "only the newest chain is left");
                 check(File.Exists(copied) && File.Exists(foreign) && Directory.GetFiles(c1.Progress.Target, "*.zip").Length == 0, "expired files removed, others kept");

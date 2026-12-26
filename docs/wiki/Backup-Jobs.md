@@ -59,11 +59,12 @@ In *Selection Details* an import adds the entries that are not there yet; in the
 
 ![Backup options](images/backup-options.png)
 
-- **Storage** of the job
-- **Count sources first**: needed for percent and remaining time
-- **Keep for**: how long full and incremental backups are kept
-- **New full backup after**: a number of days since the last full backup, or a number of incremental backups; `0` = off
-- **Compression**: *Fast*, *Normal* or *Maximum* write ZIP files; **Off** writes a plain 1:1 copy. Files that do not get smaller, such as videos, pictures and archives, are detected and stored in the ZIP as they are, which is much faster
+- **Storage**: where the job saves to
+- **Backup type**: *Full and incremental* or *Mirror*
+  - **Count sources first**: needed for percent and remaining time
+  - **New full backup after**: a number of days since the last full backup, or a number of incremental backups; `0` = off
+  - **Compression**: *Fast*, *Normal* or *Maximum* write ZIP files; **Off** writes a plain 1:1 copy. Files that do not get smaller, such as videos, pictures and archives, are detected and stored in the ZIP as they are, which is much faster
+- **Retention**: how long full and incremental backups are kept, for a mirror the old versions
 
 ## Full and incremental
 
@@ -73,6 +74,20 @@ In *Selection Details* an import adds the entries that are not there yet; in the
 An incremental run becomes a full one if there is no usable full backup or the catalog had to be rebuilt. If you selected more since the last full backup, a full backup is run as well; when you start the incremental row by hand, you are asked first.
 
 The same happens when a limit under **New full backup after** is reached, whichever comes first. Without a limit no new full backup is made on its own, so the chain keeps growing and its space is never freed. The limits are checked when a backup starts; they do not start one.
+
+## Mirror
+
+Instead of full and incremental backups a job can **mirror** its sources: choose it on the **Backup type** page of the options.
+
+- You choose the **subfolder** below the storage (default: the job name). It holds the current state as plain files, without ZIP. Each run copies only what is new or changed.
+- With exactly one source folder its content lies directly in the subfolder; with several sources the full paths are kept below it.
+- A folder that already holds something else is not accepted. Choosing another subfolder later copies everything again; the old files stay.
+- A file that changed moves into `<storage>\Versions\<subfolder>\<date>\` before the new one takes its place.
+- On a cloud storage the run believes its catalog and does not look up unchanged files at the target; a file removed there by hand comes back only when its source changes.
+- On a cloud storage up to 8 small files are copied at the same time.
+- **Nothing is deleted at the target.** Files that no longer exist in the sources stay, and are shown in orange in the contents of the backup set.
+- Old versions have two independent limits per job: their age (30 days) and their number per file (none). A version is removed when either is exceeded; `0` = no such limit.
+- There is one backup set per storage. It does not expire and is kept, shown in green; after **Stop keeping** expiring it by hand deletes the mirrored files and the versions. A restore from it brings back the current state, including the files marked orange; older versions are taken from the versions folder by hand.
 
 ## Interruptions
 
@@ -86,9 +101,14 @@ Both can be changed in the [Settings](Settings) under **Backup**.
 
 Old backups are removed after a successful run. A full backup and its incrementals form a **chain**, and a chain is only removed when all of its sets have expired. The newest complete chain is never removed automatically. Only files listed in the catalog are deleted.
 
+## Keeping sets
+
+Right-click a set under **Storage** to **Keep** it or to add a **Comment**. A kept set is green and is deleted neither by retention nor by hand; keeping an incremental backup also keeps what it builds on. A mirror is kept from the start. By default the newest complete backup of each job stays as well, see [Settings](Settings).
+
 ## More
 
 - **Copy job** duplicates a job with all settings
 - **Delete** removes the job, not its backups
+- **Job history** in the context menu shows the runs of one job in a window of their own
 - A job turns **red** when its last backup is too old, see [Settings](Settings)
 - While a job runs, double-click its entry in **Job Histories** for the live window

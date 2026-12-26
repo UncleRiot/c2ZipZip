@@ -33,6 +33,8 @@ public sealed class Catalog : IDisposable
                 sha256 TEXT NOT NULL, stored TEXT NOT NULL, entry TEXT NOT NULL, parts INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS zips(run INTEGER NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS deleted(run INTEGER NOT NULL, path TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS versions(path TEXT NOT NULL, stored TEXT NOT NULL, size INTEGER NOT NULL, created TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS notes(run INTEGER PRIMARY KEY, kept INTEGER, comment TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS files_run ON files(run);
             """);
     }
@@ -103,7 +105,26 @@ public sealed class Catalog : IDisposable
     public void RemoveFileRow(long row) => Run("DELETE FROM files WHERE rowid=$0", row);
     public void ClearDeleted(long run) => Run("DELETE FROM deleted WHERE run=$0", run);
 
+    /// <summary>What the user noted about sets, see KEPT_SETS.</summary>
+    public Dictionary<long, SetNote> Notes() =>
+        Read(r => (Run: r.GetInt64(0), Note: new SetNote(r.IsDBNull(1) ? null : r.GetInt64(1) != 0, r.GetString(2))), "SELECT run,kept,comment FROM notes")
+            .ToDictionary(n => n.Run, n => n.Note);
+    public void SetKept(long run, bool kept) =>
+        Run("INSERT INTO notes VALUES($0,$1,'') ON CONFLICT(run) DO UPDATE SET kept=$1", run, kept ? 1 : 0);
+    public void SetComment(long run, string comment) =>
+        Run("INSERT INTO notes VALUES($0,NULL,$1) ON CONFLICT(run) DO UPDATE SET comment=$1", run, comment);
+
     public void AddDeleted(long run, string path) => Run("INSERT INTO deleted VALUES($0,$1)", run, path);
+    public HashSet<string> Deleted(long run) =>
+        Read(r => r.GetString(0), "SELECT path FROM deleted WHERE run=$0", run).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Overwritten files of a mirror; Stored: below the versions folder.</summary>
+    public void AddVersion(string path, string stored, long size, DateTime created) =>
+        Run("INSERT INTO versions VALUES($0,$1,$2,$3)", path, stored, size, created.ToString("O"));
+    public IReadOnlyList<(long Row, string Path, string Stored, DateTime Created)> Versions() =>
+        Read(r => (r.GetInt64(0), r.GetString(1), r.GetString(2), DateTime.Parse(r.GetString(3), null, System.Globalization.DateTimeStyles.RoundtripKind)),
+            "SELECT rowid,path,stored,created FROM versions ORDER BY rowid");
+    public void RemoveVersion(long row) => Run("DELETE FROM versions WHERE rowid=$0", row);
 
     /// <summary>What the chain looks like after its last complete run.</summary>
     public Dictionary<string, FileState> State(long chain)
@@ -165,7 +186,7 @@ public sealed class Catalog : IDisposable
 
     public void RemoveRun(long run)
     {
-        foreach (string table in new[] { "files", "zips", "deleted" }) Run($"DELETE FROM {table} WHERE run=$0", run);
+        foreach (string table in new[] { "files", "zips", "deleted", "notes" }) Run($"DELETE FROM {table} WHERE run=$0", run);
         Run("DELETE FROM runs WHERE id=$0", run);
     }
 

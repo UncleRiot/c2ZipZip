@@ -21,6 +21,10 @@ public sealed class AppSettings
     public int StorageWaitMinutes { get; set; } = BackupRecovery.DefaultMinutes;
     /// <summary>The next run completes a backup that broke off.</summary>
     public bool ContinueBackups { get; set; } = true;
+    /// <summary>History entries and logs older than this are removed; 0: never. See LOG_CLEANUP.</summary>
+    public int LogDays { get; set; }
+    /// <summary>The newest backup of a job is never deleted, see KEPT_SETS.</summary>
+    public bool KeepNewest { get; set; } = true;
     /// <summary>Restore from the cloud: download a ZIP first if at least this share of it is needed.</summary>
     public bool Staging { get; set; } = true;
     public int StagingPercent { get; set; } = StagingOptions.DefaultPercent;

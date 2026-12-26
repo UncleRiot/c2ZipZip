@@ -42,6 +42,14 @@ public sealed class JobDefinition
     public int FullAfterDays { get; set; }
     public int FullAfterIncrementals { get; set; }
     public bool PreScan { get; set; } = true;
+    /// <summary>Instead of full and incremental backups: see MIRROR. Old versions have two independent limits,
+    /// their age in days and their number per file; 0: no such limit.</summary>
+    public bool Mirror { get; set; }
+    public int VersionDays { get; set; } = 30;
+    public int VersionCount { get; set; }
+    public string MirrorName { get; set; } = "";
+    /// <summary>The folder of the mirror below the storage. Empty: from the job name.</summary>
+    public string MirrorFolder { get; set; } = "";
     /// <summary>Files another program holds open are listed in the log but are no warning.</summary>
     public bool IgnoreLocked { get; set; }
     /// <summary>Files and folders whose problems are no warning; same format as exclusions.</summary>
@@ -50,7 +58,13 @@ public sealed class JobDefinition
     public string UploadName { get; set; } = "";
 
     // ANCHOR PART_NAMES: what the parts of a job are called; always "job - part", also the verify name (VerifyName).
-    public string PartName(RunType type) => (type == RunType.Full ? Full : Incremental).Name is { Length: > 0 } own ? own : AutoPartName(Name, type);
+    public string PartName(RunType type) => StageOf(type).Name is { Length: > 0 } own ? own : AutoPartName(Name, type);
+    public Stage StageOf(RunType type) => type switch
+    {
+        RunType.Full => Full,
+        RunType.Incremental => Incremental,
+        _ => new() { Name = MirrorName, Compression = Compression.Off },
+    };
     public static string AutoPartName(string job, RunType type) => $"{job} - {L.Text(type.ToString())}";
     public string UploadTitle() => UploadName.Length > 0 ? UploadName : AutoUploadName(Name);
     public static string AutoUploadName(string job) => $"{job} - {L.Text("Upload")}";

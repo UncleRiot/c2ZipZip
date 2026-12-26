@@ -50,6 +50,21 @@ public sealed class JobRunner
             WriteLog(record, new RunProgress(), [new(MessageKind.Error, L.Text("LogInterrupted"))]);
             Save();
         }
+        Prune();
+    }
+
+    /// <summary>Removes what is older than the logs are kept.</summary>
+    public void Prune()
+    {
+        var old = LogCleanup.Expired(History, _settings.LogDays, DateTime.Now);
+        if (old.Count == 0) return;
+        foreach (var record in old)
+        {
+            History.Remove(record);
+            try { if (record.LogFile.Length > 0) File.Delete(LogPath(record)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        Save();
     }
 
     public List<RunRecord> History { get; }
@@ -64,7 +79,7 @@ public sealed class JobRunner
     /// <summary>A run was queued, started or finished.</summary>
     public event Action? Changed;
     /// <summary>A backup has ended; the second value is the folder it wrote into.</summary>
-    public event Action<RunRecord, string>? Finished;
+    public event Action<RunRecord, RunProgress>? Finished;
 
     public bool IsRunning(Guid jobId) => _running?.Id == jobId;
     public bool IsQueued(Guid jobId) => _queue.Any(r => r.Id == jobId);
@@ -78,11 +93,11 @@ public sealed class JobRunner
     public DateTime? LastBackup(Guid jobId, RunType? type = null) =>
         History.LastOrDefault(r => r.JobId == jobId && (type is null || r.Type == type) && r.Status is RunStatus.Success or RunStatus.Warnings)?.Ended;
 
-    public void Start(JobDefinition job, StorageTarget storage, RunType type, bool keepIncremental = false)
+    public void Start(JobDefinition job, StorageTarget storage, RunType type, bool keepIncremental = false, bool cloud = false)
     {
         if (IsActive(job.Id)) return;
         // Copies: editing the lists does not affect a run that is waiting or working.
-        Enqueue(new(job.Id, JsonStore<StorageTarget>.Clone(storage), JsonStore<JobDefinition>.Clone(job), type, keepIncremental));
+        Enqueue(new(job.Id, JsonStore<StorageTarget>.Clone(storage), JsonStore<JobDefinition>.Clone(job), type, keepIncremental, Cloud: cloud));
     }
 
     public void Start(RestoreJob restore, StorageTarget storage, bool cloud)
@@ -169,11 +184,11 @@ public sealed class JobRunner
             {
                 JobId = job.Id,
                 JobName = job.Name,
-                Name = (type == RunType.Full ? job.Full : job.Incremental).Name,
+                Name = job.StageOf(type).Name,
                 StorageId = storage.Id,
                 StorageName = storage.Name,
                 Type = type,
-                Compression = (type == RunType.Full ? job.Full : job.Incremental).Compression,
+                Compression = job.StageOf(type).Compression,
                 Status = RunStatus.Running,
                 Started = DateTime.Now,
                 Selections = string.Join(", ", job.Rules.Where(r => r.Kind == RuleKind.Include).Select(r => r.Path)),
@@ -194,7 +209,7 @@ public sealed class JobRunner
                 if (job is null) await Task.Run(() => new RestoreEngine(_catalogFolder, staging).Run(restore!, storage, result, run.Context));
                 else
                 {
-                    var engine = new BackupEngine(_catalogFolder, _settings.NameScheme, _settings.FolderSeparator) { Recovery = new(_settings.StorageWaitMinutes, _settings.ContinueBackups) };
+                    var engine = new BackupEngine(_catalogFolder, _settings.NameScheme, _settings.FolderSeparator) { Recovery = new(_settings.StorageWaitMinutes, _settings.ContinueBackups), KeepNewest = _settings.KeepNewest, Cloud = cloud };
                     await Task.Run(() => engine.Run(job, storage, result, run.Context));
                 }
             }
@@ -209,13 +224,14 @@ public sealed class JobRunner
             record.Ended = result.Ended;
             run.Sync();
             // An incremental may have become a full backup.
-            if (job is not null) record.Name = (record.Type == RunType.Full ? job.Full : job.Incremental).Name;
+            if (job is not null) record.Name = job.StageOf(record.Type).Name;
             record.Status = result.Status;
             WriteLog(record, run.Context.Progress, run.Context.Messages);
             Current = null;
             _running = null;
             Save();
-            if (job is not null) Finished?.Invoke(record, run.Context.Progress.Target);
+            if (job is not null) Finished?.Invoke(record, run.Context.Progress);
+            Prune();
             Changed?.Invoke();
         }
     }

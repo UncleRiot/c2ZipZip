@@ -97,6 +97,8 @@ CheckClientChecks.Run(Check);
 BackupChecks.Run(Check);
 ResumeChecks.Run(Check);
 FullDueChecks.Run(Check);
+MirrorChecks.Run(Check);
+KeptChecks.Run(Check);
 PackingChecks.Run(Check);
 RestoreChecks.Run(Check);
 StagingChecks.Run(Check);

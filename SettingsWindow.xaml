@@ -21,7 +21,15 @@
         <Grid Margin="16,16,16,0">
             <Grid x:Name="GeneralPage" VerticalAlignment="Top">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="150" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Margin="0,16,0,0">
+                        <TextBlock Text="{local:Loc LogKeepTitle}" FontSize="15" />
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBlock Text="{local:Loc LogKeepBefore}" VerticalAlignment="Center" />
+                            <TextBox x:Name="LogDaysBox" Width="100" MaxLength="4" Margin="8,0" />
+                            <TextBlock Text="{local:Loc LogKeepAfter}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
                     <Label Content="{local:Loc Language}" Target="{Binding ElementName=Languages}" VerticalAlignment="Center" />
                     <ComboBox x:Name="Languages" Grid.Column="1" Margin="0,0,0,8" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
                     <Label Grid.Row="1" Content="{local:Loc Design}" Target="{Binding ElementName=Designs}" VerticalAlignment="Center" />
@@ -56,6 +64,8 @@
                             <TextBlock Text="{local:Loc StorageWaitAfter}" VerticalAlignment="Center" />
                         </StackPanel>
                         <CheckBox x:Name="ContinueBox" Content="{local:Loc ContinueBackups}" Margin="0,8,0,0" />
+                        <CheckBox x:Name="KeepNewestBox" Content="{local:Loc KeepNewest}" Margin="0,16,0,0" />
+                        <TextBlock Text="{local:Loc KeepNewestHint}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource TextMutedBrush}" />
                     </StackPanel>
             </Grid>
             <StackPanel x:Name="RestorePage">

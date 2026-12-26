@@ -43,7 +43,7 @@ public static class Inventory
 
         // A storage that was set up again has a new id; runs of a removed one belong here if their folder does.
         bool Here(CatalogRun run) => (run.StorageId == storage.Id || storages.All(s => s.Id != run.StorageId))
-            && Directory.Exists(Path.Combine(folder, Path.GetFileName(run.Folder)));
+            && Directory.Exists(run.Type == RunType.Mirror ? folder : Path.Combine(folder, Path.GetFileName(run.Folder)));
 
         string? file = null;
         foreach (string local in Directory.EnumerateFiles(catalogFolder, "*.db"))
@@ -90,7 +90,7 @@ public static class Inventory
         foreach (var run in index.Runs().Where(Here))
         {
             index.SetStorage(run.Id, storage.Id);
-            index.SetFolder(run.Id, Path.Combine(name, Path.GetFileName(run.Folder)));
+            index.SetFolder(run.Id, run.Type == RunType.Mirror ? name : Path.Combine(name, Path.GetFileName(run.Folder)));
         }
 
         var listed = index.Runs().Select(r => Path.GetFileName(r.Folder)).ToHashSet(StringComparer.OrdinalIgnoreCase);

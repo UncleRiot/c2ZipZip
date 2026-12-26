@@ -125,6 +125,10 @@ public sealed class UploadTask
             .Select(f => (f.FullName[(Mount.Length + 1)..].Replace('\\', '/'), f.Length)).ToList();
     }
 
+    /// <summary>Written files of this drive, named like those of <see cref="Scan"/>. A mirror folder also holds earlier runs.</summary>
+    public List<(string Path, long Size)> Listed(IEnumerable<(string File, long Size)> written) =>
+        written.Select(w => (w.File[(Mount.Length + 1)..].Replace('\\', '/'), w.Size)).ToList();
+
     public void Add(IReadOnlyList<(string Path, long Size)> found)
     {
         var known = Files.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);

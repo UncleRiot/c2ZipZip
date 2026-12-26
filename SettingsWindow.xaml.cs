@@ -31,6 +31,8 @@ public partial class SettingsWindow : Window
         StagingBox.IsChecked = settings.Staging;
         StagingPercentBox.Text = settings.StagingPercent.ToString();
         OverdueBox.Text = settings.OverdueDays.ToString();
+        LogDaysBox.Text = settings.LogDays.ToString();
+        KeepNewestBox.IsChecked = settings.KeepNewest;
         RcloneState.Text = !settings.ConnectRclone ? L.Text("RcloneHint") : rclone is null ? L.Text("RcloneSilent") : L.Text("RcloneConnected", rclone.App);
         FoldersHint.Text = L.Text(busy ? "FoldersBusy" : "FoldersHint");
         string[] values = [folders.Settings, folders.Catalog, folders.Logs, folders.SettingsBackup, folders.Backups, folders.Staging];
@@ -86,6 +88,9 @@ public partial class SettingsWindow : Window
         if (!int.TryParse(OverdueBox.Text.Trim(), out int days) || days < 0) { Ui.Warn(this, L.Text("ErrorOverdue")); return; }
         if (!int.TryParse(StagingPercentBox.Text.Trim(), out int percent) || percent is < 1 or > 100) { Ui.Warn(this, L.Text("ErrorStagingPercent")); return; }
         if (!int.TryParse(StorageWaitBox.Text.Trim(), out int wait) || wait is < 0 or > 1440) { Ui.Warn(this, L.Text("ErrorStorageWait")); return; }
+        if (!int.TryParse(LogDaysBox.Text.Trim(), out int logDays) || logDays < 0) { Ui.Warn(this, L.Text("ErrorLogDays")); return; }
+        _settings.LogDays = logDays;
+        _settings.KeepNewest = KeepNewestBox.IsChecked == true;
         _settings.StorageWaitMinutes = wait;
         _settings.ContinueBackups = ContinueBox.IsChecked == true;
         _settings.OverdueDays = days;

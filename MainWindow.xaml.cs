@@ -62,12 +62,18 @@ public partial class MainWindow : Window
                 new("CommandContents", "IconLog", ShowContents, () => CanShowContents)]),
         ];
 
-        Jobs.ContextMenu = BuildContextMenu(jobMenu);
-        Histories.ContextMenu = BuildContextMenu(_historyGroups);
-        OneTimeJobs.ContextMenu = BuildContextMenu(_historyGroups);
-        DayRuns.ContextMenu = BuildContextMenu(_historyGroups);
+        // Only in the context menus; they are refreshed like the ribbon commands.
+        RibbonGroup entryHistory = new("", [new("CommandJobHistory", "IconLog", ShowEntryHistory, () => SelectedHistory is not null)]),
+            jobHistory = new("", [new("CommandJobHistory", "IconLog", ShowJobHistory, () => Jobs.SelectedItem is not null)]),
+            keeping = new("", [new("CommandKeep", "IconStatusHeld", () => KeepSets(true), () => CanKeep(true)),
+                new("CommandUnkeep", "IconStop", () => KeepSets(false), () => CanKeep(false)), new("CommandComment", "IconEdit", CommentSet, () => CanComment)]);
+        _menuGroups = [entryHistory, jobHistory, keeping];
+        Jobs.ContextMenu = BuildContextMenu([.. jobMenu, jobHistory]);
+        Histories.ContextMenu = BuildContextMenu([.. _historyGroups, entryHistory]);
+        OneTimeJobs.ContextMenu = BuildContextMenu([.. _historyGroups, entryHistory]);
+        DayRuns.ContextMenu = BuildContextMenu([.. _historyGroups, entryHistory]);
         Storages.ContextMenu = BuildContextMenu(_storageGroups.Take(3));
-        Sets.ContextMenu = BuildContextMenu(_storageGroups.Skip(2));
+        Sets.ContextMenu = BuildContextMenu([.. _storageGroups.Skip(2), keeping]);
 
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
         L.LanguageChanged += (_, _) => { UpdateTexts(); ShowJobs(); ShowHistory(); ShowStorages(); ShowSets(); };

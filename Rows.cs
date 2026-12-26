@@ -22,7 +22,7 @@ public abstract class Row : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 }
 
-/// <summary>A job, or below it its full or incremental part.</summary>
+/// <summary>A job, or below it its full, incremental or mirror part.</summary>
 public sealed class JobRow(JobDefinition job, RunType? type, StorageTarget? storage, bool expanded, JobRunner runner, AppSettings settings, UploadTask? upload = null,
     Func<(RunStatus Status, string Text)?>? gate = null) : Row
 {
@@ -37,10 +37,14 @@ public sealed class JobRow(JobDefinition job, RunType? type, StorageTarget? stor
     public Visibility ExpanderVisibility => IsParent ? Visibility.Visible : Visibility.Hidden;
     public Thickness Indent => new(IsParent ? 0 : 18, 0, 0, 0);
     public string Name => type is { } part ? job.PartName(part) : job.Name;
-    public ImageSource Icon => Images.Get(type switch { null => "IconJob", RunType.Full => "IconFull", _ => "IconIncremental" });
+    public ImageSource Icon => Images.Get(type switch { null => "IconJob", RunType.Incremental => "IconIncremental", _ => "IconFull" });
     public string Storage => storage?.Name ?? "—";
     public ImageSource? StorageIcon => Images.Symbol(storage);
-    public string JobType => L.Text(type is null ? "JobTypeBackup" : "JobType" + type);
+    // The job itself says what kind of backup it makes; one compressed part is enough to count as compressed.
+    public string JobType => L.Text(type is not null ? "JobType" + type
+        : job.Mirror ? "JobTypeMirrorJob"
+        : job.Full.Compression != Compression.Off || job.Incremental.Compression != Compression.Off ? "JobTypeCompressed"
+        : "JobTypeBackup");
 
     // The parent row speaks for both parts.
     private RunRecord? Run => runner.Last(job.Id, type);
@@ -75,14 +79,14 @@ public sealed class JobRow(JobDefinition job, RunType? type, StorageTarget? stor
     public bool Overdue => IsParent && settings.OverdueDays > 0 && !Running
         && (Backup is not { } last || DateTime.Now - last > TimeSpan.FromDays(settings.OverdueDays));
     public string Selections => string.Join(", ", job.Rules.Where(r => r.Kind == RuleKind.Include).Select(r => r.Path));
-    public string Retention => type is null ? "" : Ui.Keep(type == RunType.Full ? job.Full : job.Incremental);
+    public string Retention => type switch { null => "", RunType.Mirror => Texts.Versions(job), { } part => Ui.Keep(job.StageOf(part)) };
 }
 
 public class HistoryRow(RunRecord record, StorageTarget? target = null) : Row
 {
     public RunRecord Record => record;
     public virtual string Name => record.Verify ? record.JobName : record.Name.Length > 0 ? record.Name : JobDefinition.AutoPartName(record.JobName, record.Type);
-    public virtual ImageSource Icon => Images.Get(record.Restore is not null ? "IconRestore" : record.Verify ? "IconVerify" : record.Type == RunType.Full ? "IconFull" : "IconIncremental");
+    public virtual ImageSource Icon => Images.Get(record.Restore is not null ? "IconRestore" : record.Verify ? "IconVerify" : record.Type == RunType.Incremental ? "IconIncremental" : "IconFull");
     public string Storage => record.StorageName;
     public ImageSource? StorageIcon => Images.Symbol(target);
     public virtual string JobType => L.Text(record.TypeKey);
@@ -265,13 +269,15 @@ public sealed class StorageRow(StorageTarget target, JobRunner runner) : Row
 public sealed class SetRow(BackupSet set) : Row
 {
     public BackupSet Set => set;
-    public ImageSource Icon => Images.Get(set.Type == RunType.Full ? "IconFull" : "IconIncremental");
+    public ImageSource Icon => Images.Get(set.Type == RunType.Incremental ? "IconIncremental" : "IconFull");
     public string Job => set.JobName;
     public string Method => L.Text("JobType" + set.Type) + (set.IsComplete ? "" : $" ({L.Text("Incomplete")})");
     public DateTime Started => set.Started;
     public string StartText => set.Started.ToString("g");
     public DateTime Expires => set.Expires ?? DateTime.MaxValue;
     public bool IsExpired => set.IsExpired(DateTime.Now);
+    public bool IsProtected => set.Protected;
+    public string CommentText => !set.Protected ? set.Comment : set.Comment.Length == 0 ? L.Text("SetKept") : $"{L.Text("SetKept")} · {set.Comment}";
     public string ExpiryText => set.Expires is not { } date ? "—" : IsExpired ? L.Text("Expired") : date.ToString("g");
     public long Bytes => set.Size;
     public string Size => Ui.Size(set.Size);
@@ -282,6 +288,15 @@ public sealed class SetRow(BackupSet set) : Row
 // ANCHOR SYNC_TEXT: what rcloneWinLE reports, in words; used for the symbol hint and the live window.
 internal static class Texts
 {
+    /// <summary>How long a mirror keeps overwritten files.</summary>
+    public static string Versions(JobDefinition job)
+    {
+        var limits = new List<string>();
+        if (job.VersionDays > 0) limits.Add(L.Text("VersionsKeep", job.VersionDays));
+        if (job.VersionCount > 0) limits.Add(L.Text("VersionsMax", job.VersionCount));
+        return limits.Count > 0 ? string.Join(", ", limits) : L.Text("VersionsUnlimited");
+    }
+
     // ANCHOR ROW_STATUS: a status cell names the state only; amounts, percent and speed have their own columns.
     public static string UploadStatus(UploadTask task) => task.State == UploadState.Missing
         ? $"{L.Text("UploadState" + task.State)}: {task.MissingFiles:N0}" : L.Text("UploadState" + task.State);

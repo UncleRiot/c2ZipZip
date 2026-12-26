@@ -136,7 +136,8 @@ public static class Verifier
     {
         if (!File.Exists(catalogFile)) return new([], [], []);
         using var catalog = new Catalog(catalogFile);
-        var chain = catalog.Runs().Where(r => r.IsComplete && r.StorageId == storageId).Reverse().ToList();
+        // Newest by start: a mirror keeps its number.
+        var chain = catalog.Runs().Where(r => r.IsComplete && r.StorageId == storageId).OrderByDescending(r => r.Started).ToList();
         if (chain.Count > 0) chain = chain.Where(r => r.Chain == chain[0].Chain).ToList();
         var runs = chain.Where(r => manual || wanted.Contains(r.Started)).ToList();
         var items = new List<VerifyItem>();

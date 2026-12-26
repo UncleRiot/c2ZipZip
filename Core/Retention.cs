@@ -13,6 +13,8 @@ public static class Retention
 
     public static IReadOnlyList<CatalogRun> Expired(IReadOnlyList<CatalogRun> runs, JobDefinition job, Guid storage, DateTime now)
     {
+        // A mirror is the current state and never expires.
+        runs = runs.Where(r => r.Type != RunType.Mirror).ToList();
         bool Old(CatalogRun r) => Expiry(r.Ended ?? r.Started, r.Type == RunType.Full ? job.Full : job.Incremental) < now;
         long? newest = runs.LastOrDefault(r => r.Type == RunType.Full && r.IsComplete)?.Chain;
         return runs.Where(r => r.StorageId == storage).GroupBy(r => r.Chain)
@@ -24,9 +26,11 @@ public static class Retention
             .ToList();
     }
 
-    public static void Apply(JobDefinition job, StorageTarget storage, Catalog catalog, DateTime now, RunContext context)
+    public static void Apply(JobDefinition job, StorageTarget storage, Catalog catalog, DateTime now, RunContext context, bool keepNewest = true)
     {
-        foreach (var run in Expired(catalog.Runs(), job, storage.Id, now))
+        var runs = catalog.Runs();
+        var keep = SetProtection.Protected(runs, catalog.Notes(), storage.Id, keepNewest);
+        foreach (var run in Expired(runs, job, storage.Id, now).Where(r => !keep.Contains(r.Id)))
             if (Remove(storage, catalog, run, context)) context.Note(L.Text("LogRetention", run.Folder), "LogGroupRemoved");
     }
 
@@ -47,6 +51,8 @@ public static class Retention
                 }
                 RemoveEmpty(folder);
             }
+            if (run.Type == RunType.Mirror && catalog.Meta("versions") is { } versions)
+                RemoveVersions(catalog, Path.Combine(storage.Path, versions), catalog.Versions(), context);
             catalog.RemoveRun(run.Id);
             return true;
         }
@@ -54,6 +60,26 @@ public static class Retention
         {
             context.Warn(L.Text("LogRetentionFailed", run.Folder, ex.Message));
             return false;
+        }
+    }
+
+    /// <summary>Old versions of a mirror; only the files the catalog lists.</summary>
+    internal static void RemoveVersions(Catalog catalog, string root, IReadOnlyList<(long Row, string Path, string Stored, DateTime Created)> versions, RunContext context)
+    {
+        root = Path.GetFullPath(root).TrimEnd('\\') + '\\';
+        try
+        {
+            foreach (var version in versions)
+            {
+                string file = Path.GetFullPath(Path.Combine(root, version.Stored));
+                if (file.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(file)) File.Delete(file);
+                catalog.RemoveVersion(version.Row);
+            }
+            if (Directory.Exists(root)) RemoveEmpty(root.TrimEnd('\\'));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            context.Warn(L.Text("LogRetentionFailed", root, ex.Message));
         }
     }
 

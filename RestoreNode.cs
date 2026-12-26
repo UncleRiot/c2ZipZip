@@ -40,7 +40,7 @@ public sealed class RestoreNode : INotifyPropertyChanged
     public static RestoreNode ForSet(BackupSet set, string storage, RestoreChoice choice, string catalogFolder)
     {
         var row = new SetRow(set);
-        var node = new RestoreNode($"{row.StartText} - {row.Method} · {storage}", set.Type == RunType.Full ? "IconFull" : "IconIncremental", choice, set, "", catalogFolder);
+        var node = new RestoreNode($"{row.StartText} - {row.Method} · {storage}", set.Type == RunType.Incremental ? "IconIncremental" : "IconFull", choice, set, "", catalogFolder);
         node.Folders.Add(Message(L.Text("Loading")));
         return node;
     }

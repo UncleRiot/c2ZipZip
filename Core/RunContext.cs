@@ -32,6 +32,8 @@ public sealed class RunProgress
     public long? TotalBytes { get; set; }
     /// <summary>Taken over from a run that broke off; not part of Bytes.</summary>
     public long KeptBytes { get; set; }
+    /// <summary>What a mirror run wrote. Null otherwise: then everything in the run folder belongs to the run.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<(string File, long Size)>? Written { get; set; }
 }
 
 public sealed class RunContext(CancellationToken token)

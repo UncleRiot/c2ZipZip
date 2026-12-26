@@ -31,7 +31,7 @@ public partial class MainWindow
             var uploads = _uploads.Where(u => u.JobId == job.Id && !u.Complete).ToList();
             rows.Add(new JobRow(job, null, storage, expanded, _runner, _settings,
                 uploads.FirstOrDefault(u => u.MissingFiles > 0) ?? uploads.LastOrDefault(), () => Gate(job.Id)));
-            if (expanded) rows.AddRange([new JobRow(job, RunType.Full, storage, false, _runner, _settings), new JobRow(job, RunType.Incremental, storage, false, _runner, _settings)]);
+            if (expanded) rows.AddRange((job.Mirror ? new[] { RunType.Mirror } : [RunType.Full, RunType.Incremental]).Select(t => new JobRow(job, t, storage, false, _runner, _settings)));
             if (expanded) rows.AddRange(_data.Verifies.Where(v => v.JobId == job.Id).Select(v => new VerifyRow(v, StateOf(v), storage, () => _live?.Verify == v ? _live : null)));
             if (expanded) rows.AddRange(uploads.Select(u => new UploadRow(u, storage, job.UploadTitle())));
         }
@@ -60,7 +60,7 @@ public partial class MainWindow
     private void RefreshCommands()
     {
         if (_storageGroups is null) return; // while the window is being built
-        foreach (var command in _jobGroups.Concat(_historyGroups).Concat(_storageGroups).SelectMany(g => g.Commands)) command.Refresh();
+        foreach (var command in _jobGroups.Concat(_historyGroups).Concat(_storageGroups).Concat(_menuGroups).SelectMany(g => g.Commands)) command.Refresh();
     }
 
     private (JobDefinition, Action)? JobForLog(Guid id) =>

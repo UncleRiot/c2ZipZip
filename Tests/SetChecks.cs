@@ -24,7 +24,7 @@ static class SetChecks
             job.Full.KeepFor = job.Incremental.KeepFor = 1000;
             Backup(RunType.Full); Backup(RunType.Incremental); Backup(RunType.Incremental); Backup(RunType.Full);
 
-            List<BackupSet> Sets() => BackupSets.List(data, storage.Id, [job], new HashSet<Guid>());
+            List<BackupSet> Sets() => BackupSets.List(data, storage.Id, [job], new HashSet<Guid>(), keepNewest: false);
             var all = Sets();
             var oldest = all.OrderBy(s => s.RunId).ToList();
             check(all.Count == 4 && all.All(s => s.Size > 0 && s.Expires > s.Started), "four sets with size and expiry");
@@ -34,14 +34,14 @@ static class SetChecks
             check(BackupSets.Dependents([oldest[1]], all).SequenceEqual([oldest[2]]), "later incrementals depend on an earlier one");
             check(BackupSets.LosingLastFull([oldest[0]], all).Count == 0 && BackupSets.LosingLastFull([oldest[0], oldest[3]], all).Count == 1, "warns about the last full");
 
-            var messages = BackupSets.Delete(data, storage, [oldest[1]]);
+            var messages = BackupSets.Delete(data, storage, [oldest[1]], keepNewest: false);
             check(messages.Count == 0 && Sets().Count == 3 && !Directory.Exists(Path.Combine(target, oldest[1].Folder)), "one set deleted");
             check(Directory.Exists(Path.Combine(target, oldest[2].Folder)), "others stay");
             using (var catalog = new Catalog(Path.Combine(target, "Sets", Catalog.TargetName)))
                 check(catalog.Runs().Count == 3, "catalog copy at the target is updated");
 
             File.Delete(Path.Combine(target, StorageProbe.MarkerName));
-            check(BackupSets.Delete(data, storage, [oldest[0]]).Any(m => m.Kind == MessageKind.Error) && Sets().Count == 3, "wrong target: nothing is deleted");
+            check(BackupSets.Delete(data, storage, [oldest[0]], keepNewest: false).Any(m => m.Kind == MessageKind.Error) && Sets().Count == 3, "wrong target: nothing is deleted");
         }
         finally { Directory.Delete(root, recursive: true); }
     }

@@ -13,6 +13,8 @@
             <ListBoxItem Content="{local:Loc SettingsGeneral}" />
             <ListBoxItem Content="{local:Loc CategorySchedule}" />
             <ListBoxItem Content="{local:Loc CategoryStorage}" />
+            <ListBoxItem Content="{local:Loc CategoryMethod}" />
+            <ListBoxItem Content="{local:Loc CategoryRetention}" />
             <ListBoxItem Content="{local:Loc CategoryVerify}" />
             <ListBoxItem Content="{local:Loc CategoryWarnings}" />
         </ListBox>
@@ -28,10 +30,14 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="{local:Loc PartNames}" FontSize="15" Margin="0,0,0,8" />
-                            <Label Content="{local:Loc JobTypeFull}" Target="{Binding ElementName=FullName}" />
+                            <Label x:Name="FullNameLabel" Content="{local:Loc JobTypeFull}" Target="{Binding ElementName=FullName}" />
                             <TextBox x:Name="FullName" MaxLength="100" LostFocus="OnNameLeft" />
-                            <Label Content="{local:Loc JobTypeIncremental}" Target="{Binding ElementName=IncrementalName}" Margin="0,8,0,0" />
+                            <Label x:Name="IncrementalNameLabel" Content="{local:Loc JobTypeIncremental}" Target="{Binding ElementName=IncrementalName}" Margin="0,8,0,0" />
                             <TextBox x:Name="IncrementalName" MaxLength="100" LostFocus="OnNameLeft" />
+                            <StackPanel x:Name="MirrorNameFields">
+                                <Label Content="{local:Loc JobTypeMirror}" Target="{Binding ElementName=MirrorName}" />
+                                <TextBox x:Name="MirrorName" MaxLength="100" LostFocus="OnNameLeft" />
+                            </StackPanel>
                             <StackPanel x:Name="UploadFields">
                                 <Label Content="{local:Loc Upload}" Target="{Binding ElementName=UploadNameBox}" Margin="0,8,0,0" />
                                 <TextBox x:Name="UploadNameBox" MaxLength="100" LostFocus="OnNameLeft" />
@@ -45,14 +51,14 @@
                 </StackPanel>
                 <StackPanel x:Name="SchedulePage">
                     <Border Style="{StaticResource NoteBox}"><TextBlock Text="{local:Loc ScheduleNote}" TextWrapping="Wrap" /></Border>
-                    <Border Style="{StaticResource Card}">
+                    <Border x:Name="FullSchedule" Style="{StaticResource Card}">
                         <StackPanel IsEnabled="False">
                             <TextBlock Text="{local:Loc JobTypeFull}" FontSize="15" Margin="0,0,0,6" />
                             <RadioButton GroupName="SchedulePageFull" Content="{local:Loc ScheduleRecurrence}" />
                             <RadioButton GroupName="SchedulePageFull" Content="{local:Loc ScheduleManual}" IsChecked="True" />
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}">
+                    <Border x:Name="IncrementalSchedule" Style="{StaticResource Card}">
                         <StackPanel IsEnabled="False">
                             <TextBlock Text="{local:Loc JobTypeIncremental}" FontSize="15" Margin="0,0,0,6" />
                             <RadioButton GroupName="SchedulePageIncremental" Content="{local:Loc ScheduleRecurrence}" />
@@ -63,21 +69,38 @@
                 <StackPanel x:Name="StoragePage">
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="{local:Loc AllJobs}" FontSize="15" Margin="0,0,0,8" />
                             <Label Content="{local:Loc StorageLabel}" Target="{Binding ElementName=Storages}" />
                             <ComboBox x:Name="Storages" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="OnStorageChanged" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel x:Name="MethodPage">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc AllJobs}" FontSize="15" Margin="0,0,0,8" />
+                            <Label Content="{local:Loc MethodLabel}" Target="{Binding ElementName=Method}" />
+                            <ComboBox x:Name="Method" DisplayMemberPath="DisplayName" SelectedValuePath="Code" SelectionChanged="OnMethodChanged" />
                             <CheckBox x:Name="PreScanBox" Content="{local:Loc PreScan}" Margin="0,8,0,0" />
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}">
+                    <Border x:Name="MirrorCard" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc JobTypeMirror}" FontSize="15" Margin="0,0,0,8" />
+                            <Label Content="{local:Loc StorageLabel}" />
+                            <TextBlock x:Name="MirrorStorage" TextWrapping="Wrap" />
+                            <Label Content="{local:Loc MirrorFolderLabel}" Target="{Binding ElementName=MirrorFolder}" Margin="0,8,0,0" />
+                            <TextBox x:Name="MirrorFolder" MaxLength="100" TextChanged="OnMirrorFolderChanged" />
+                            <Label Content="{local:Loc MirrorTargetLabel}" Margin="0,8,0,0" />
+                            <TextBlock x:Name="MirrorTargetText" TextWrapping="Wrap" />
+                            <Label Content="{local:Loc MirrorVersionsLabel}" Margin="0,8,0,0" />
+                            <TextBlock x:Name="MirrorVersionsText" TextWrapping="Wrap" />
+                            <TextBlock Text="{local:Loc MirrorHint}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource TextMutedBrush}" />
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="FullCard" Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="{local:Loc JobTypeFull}" FontSize="15" Margin="0,0,0,8" />
-                            <Label Content="{local:Loc KeepLabel}" Target="{Binding ElementName=FullKeep}" />
-                            <StackPanel Orientation="Horizontal">
-                                <TextBox x:Name="FullKeep" Width="100" MaxLength="4" />
-                                <ComboBox x:Name="FullUnit" Width="130" Margin="8,0,0,0" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
-                            </StackPanel>
-                            <Label Content="{local:Loc FullAfterLabel}" Target="{Binding ElementName=FullAfterDays}" Margin="0,8,0,0" />
+                            <Label Content="{local:Loc FullAfterLabel}" Target="{Binding ElementName=FullAfterDays}" />
                             <StackPanel Orientation="Horizontal">
                                 <TextBox x:Name="FullAfterDays" Width="100" MaxLength="4" />
                                 <TextBlock Text="{local:Loc FullAfterDays}" VerticalAlignment="Center" Margin="8,0,16,0" />
@@ -89,7 +112,41 @@
                             <ComboBox x:Name="FullCompression" Width="208" HorizontalAlignment="Left" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}">
+                    <Border x:Name="IncrementalCard" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc JobTypeIncremental}" FontSize="15" Margin="0,0,0,8" />
+                            <Label Content="{local:Loc CompressionLabel}" Target="{Binding ElementName=IncrementalCompression}" />
+                            <ComboBox x:Name="IncrementalCompression" Width="208" HorizontalAlignment="Left" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel x:Name="RetentionPage">
+                    <Border x:Name="MirrorKeepCard" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc JobTypeMirror}" FontSize="15" Margin="0,0,0,8" />
+                            <Label Content="{local:Loc VersionDaysLabel}" Target="{Binding ElementName=VersionDays}" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox x:Name="VersionDays" Width="100" MaxLength="4" />
+                                <TextBlock Text="{local:Loc VersionDaysUnit}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                            <Label Content="{local:Loc VersionCountLabel}" Target="{Binding ElementName=VersionCount}" Margin="0,8,0,0" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox x:Name="VersionCount" Width="100" MaxLength="4" />
+                                <TextBlock Text="{local:Loc VersionCountUnit}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="FullKeepCard" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{local:Loc JobTypeFull}" FontSize="15" Margin="0,0,0,8" />
+                            <Label Content="{local:Loc KeepLabel}" Target="{Binding ElementName=FullKeep}" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox x:Name="FullKeep" Width="100" MaxLength="4" />
+                                <ComboBox x:Name="FullUnit" Width="130" Margin="8,0,0,0" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border x:Name="IncrementalKeepCard" Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="{local:Loc JobTypeIncremental}" FontSize="15" Margin="0,0,0,8" />
                             <Label Content="{local:Loc KeepLabel}" Target="{Binding ElementName=IncrementalKeep}" />
@@ -97,8 +154,6 @@
                                 <TextBox x:Name="IncrementalKeep" Width="100" MaxLength="4" />
                                 <ComboBox x:Name="IncrementalUnit" Width="130" Margin="8,0,0,0" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
                             </StackPanel>
-                            <Label Content="{local:Loc CompressionLabel}" Target="{Binding ElementName=IncrementalCompression}" Margin="0,8,0,0" />
-                            <ComboBox x:Name="IncrementalCompression" Width="208" HorizontalAlignment="Left" DisplayMemberPath="DisplayName" SelectedValuePath="Code" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

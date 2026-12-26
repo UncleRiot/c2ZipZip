@@ -77,7 +77,8 @@ public partial class MainWindow
     private void ShowHistory()
     {
         var rows = _runner.History.Select(r => new HistoryRow(r, _data.Storages.FirstOrDefault(s => s.Id == r.StorageId)))
-            .Concat(_uploads.Where(u => u.Complete).Select(u => (HistoryRow)new UploadHistoryRow(u, _runner.History.FirstOrDefault(r => r.Id == u.RunId), _data.Storages.FirstOrDefault(s => s.Id == u.StorageId))))
+            .Concat(_uploads.Where(u => u.Complete && (_settings.LogDays <= 0 || u.Ended is not { } ended || ended > DateTimeOffset.Now.AddDays(-_settings.LogDays)
+                || _runner.History.Any(r => r.Id == u.RunId))).Select(u => (HistoryRow)new UploadHistoryRow(u, _runner.History.FirstOrDefault(r => r.Id == u.RunId), _data.Storages.FirstOrDefault(s => s.Id == u.StorageId))))
             .OrderByDescending(r => r.Sort).ToList();
         _historyRows = rows;
         FillHistory(Histories, rows);
@@ -101,7 +102,7 @@ public partial class MainWindow
             if (MessageWindow.Choose(this, question, L.Text("JobTypeFull"), L.Text("JobTypeIncremental")) is not { } full) return;
             keepIncremental = !full;
         }
-        _runner.Start(row.Job, storage, row.Type ?? RunType.Incremental, keepIncremental);
+        _runner.Start(row.Job, storage, row.Job.Mirror ? RunType.Mirror : row.Type ?? RunType.Incremental, keepIncremental, IsCloud(storage));
     }
 
     private bool CanRun => SelectedRestore is { } r ? r.Target is not null && !_runner.IsActive(r.Restore.Id) : SelectedVerify is { } v ? _live?.Verify != v.Verify : SelectedJob is { Target: not null } row && !_runner.IsActive(row.Job.Id);

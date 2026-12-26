@@ -97,8 +97,11 @@ public partial class JobWindow : Window
         var (name, exists) = _folder!.Value;
         // A folder that is not there yet still follows the name as typed.
         if (!exists && Relocate.Differs(name, Job.Name, _info.Separator)) name = BackupEngine.JobFolderName(Job.Name, _info.Separator);
-        TargetText.Text = Path.Combine(Target!.Path, name, _info.Scheme.Replace('{', '<').Replace('}', '>')) + '\\';
-        RenameButton.Visibility = exists && Relocate.Differs(name, Job.Name, _info.Separator) ? Visibility.Visible : Visibility.Collapsed;
+        TargetText.Text = (Job.Mirror
+                ? Path.Combine(Target!.Path, Job.MirrorFolder.Length > 0 ? Job.MirrorFolder : BackupEngine.SafeName(Job.Name))
+                : Path.Combine(Target!.Path, name, _info.Scheme.Replace('{', '<').Replace('}', '>'))) + '\\';
+        // A mirror has its own folder, which a new job name does not move.
+        RenameButton.Visibility = !Job.Mirror && exists && Relocate.Differs(name, Job.Name, _info.Separator) ? Visibility.Visible : Visibility.Collapsed;
         RenameButton.IsEnabled = !_info.Busy;
     }
 
@@ -203,8 +206,12 @@ public partial class JobWindow : Window
     private void ShowStages()
     {
         StageList.Children.Clear();
-        AddStage("Full", "IconFull", Job.Full);
-        AddStage("Incremental", "IconIncremental", Job.Incremental);
+        if (Job.Mirror) AddStage("Mirror", "IconFull", Job.StageOf(RunType.Mirror));
+        else
+        {
+            AddStage("Full", "IconFull", Job.Full);
+            AddStage("Incremental", "IconIncremental", Job.Incremental);
+        }
     }
 
     private void AddStage(string key, string icon, Stage stage)
@@ -214,7 +221,7 @@ public partial class JobWindow : Window
         AddField("JobNameLabel", Job.PartName(Enum.Parse<RunType>(key)));
         AddField("ScheduleLabel", L.Text("ScheduleLater"), muted: true);
         AddField("StorageLabel", storage);
-        AddField("KeepLabel", Ui.Keep(stage));
+        AddField(Job.Mirror ? "VersionsLabel" : "KeepLabel", Job.Mirror ? Texts.Versions(Job) : Ui.Keep(stage));
         AddField("CompressionLabel", L.Text("Compression" + stage.Compression));
     }
 
@@ -260,7 +267,8 @@ public partial class JobWindow : Window
 
     private void OnEditOptions(object sender, RoutedEventArgs e)
     {
-        var options = new OptionsWindow(Job, _storages, VerifyCheck.IsChecked == true ? VerifyBox.Text.Trim() : null, VerifyFull, VerifyIncremental, VerifyDisk, _info.IsCloud) { Owner = this };
+        var options = new OptionsWindow(Job, _storages, VerifyCheck.IsChecked == true ? VerifyBox.Text.Trim() : null, VerifyFull, VerifyIncremental, VerifyDisk, _info.IsCloud,
+            (storage, folder) => BackupEngine.MirrorTarget(Path.Combine(_info.CatalogFolder, Job.Id + ".db"), storage, folder)) { Owner = this };
         if (options.ShowDialog() != true) return;
         (VerifyFull, VerifyIncremental, VerifyDisk) = (options.VerifyFull, options.VerifyIncremental, options.VerifyDisk);
         VerifyCheck.IsChecked = VerifyBox.IsEnabled = options.VerifyName is not null;

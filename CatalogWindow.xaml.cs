@@ -24,7 +24,7 @@ public partial class CatalogWindow : Window
         }
     }
 
-    public sealed record Item(string Name, ImageSource Icon, long? Bytes, DateTime? Modified)
+    public sealed record Item(string Name, ImageSource Icon, long? Bytes, DateTime? Modified, bool OnlyInTarget = false)
     {
         public string Size => Bytes is { } bytes ? Ui.Size(bytes) : "";
         public string ModifiedText => Modified?.ToString("g") ?? "";
@@ -35,17 +35,21 @@ public partial class CatalogWindow : Window
         InitializeComponent();
         Ui.Prepare(this);
         var root = new Node("", "IconFolder");
-        int count = 0;
+        int count = 0, only = 0;
         using (var catalog = new Catalog(Path.Combine(catalogFolder, set.Set.JobId + ".db")))
+        {
+            var gone = set.Set.Type == RunType.Mirror ? catalog.Deleted(set.Set.RunId) : [];
             foreach (var (path, state) in catalog.Files(set.Set.RunId))
             {
                 string[] parts = path.Split('\\', StringSplitOptions.RemoveEmptyEntries);
                 var node = root;
                 for (int i = 0; i < parts.Length - 1; i++) node = node.Folder(parts[i], i == 0 && parts[i].EndsWith(':') ? "IconDrive" : "IconFolder");
-                node.Files.Add(new(parts[^1], Images.Get("IconFile"), state.Size, new DateTime(state.ModifiedTicks, DateTimeKind.Utc).ToLocalTime()));
+                node.Files.Add(new(parts[^1], Images.Get("IconFile"), state.Size, new DateTime(state.ModifiedTicks, DateTimeKind.Utc).ToLocalTime(), gone.Contains(path)));
                 count++;
+                if (gone.Contains(path)) only++;
             }
-        Header.Text = L.Text("CatalogHeader", set.Job, set.Method, set.StartText, count);
+        }
+        Header.Text = L.Text("CatalogHeader", set.Job, set.Method, set.StartText, count) + (only > 0 ? " · " + L.Text("CatalogOnlyTarget", only) : "");
         // Open down to the first folder that holds files or offers a choice.
         if (root.Folders.FirstOrDefault() is { } start)
         {
