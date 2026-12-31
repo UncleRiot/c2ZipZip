@@ -161,6 +161,15 @@ public sealed class JobRunner
         Changed?.Invoke();
     }
 
+    private static async Task<ShadowSession> StartShadowAsync(JobDefinition job, RunContext context)
+    {
+        context.Progress.Operation = L.Text("OperationShadow");
+        var session = await ShadowSession.StartAsync(ShadowPaths.Volumes(job.Rules), context.Token);
+        foreach (var problem in session.Problems) context.Warn(problem);
+        if (session.Devices.Count > 0) context.SnapshotPath = path => ShadowPaths.Map(session.Devices, path);
+        return session;
+    }
+
     private async Task WorkAsync()
     {
         while (_queue.Count > 0)
@@ -210,6 +219,7 @@ public sealed class JobRunner
                 else
                 {
                     var engine = new BackupEngine(_catalogFolder, _settings.NameScheme, _settings.FolderSeparator) { Recovery = new(_settings.StorageWaitMinutes, _settings.ContinueBackups), KeepNewest = _settings.KeepNewest, Cloud = cloud };
+                    using var shadow = job.Shadow ? await StartShadowAsync(job, run.Context) : null;
                     await Task.Run(() => engine.Run(job, storage, result, run.Context));
                 }
             }

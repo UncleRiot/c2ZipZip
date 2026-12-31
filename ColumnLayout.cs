@@ -8,7 +8,7 @@ using C2ZipZip.Core;
 namespace C2ZipZip;
 
 // ANCHOR COLUMN_LAYOUT: every table has movable columns that can be hidden with a right click on
-// the header. Order, width and visibility are remembered.
+// the header. Order, width, visibility and sorting are remembered.
 public static class ColumnLayout
 {
     private static AppSettings _settings = new();
@@ -26,6 +26,11 @@ public static class ColumnLayout
     public static void SetHint(DependencyObject column, string value) => column.SetValue(HintProperty, value);
     public static string? GetHint(DependencyObject column) => (string?)column.GetValue(HintProperty);
 
+    // For template columns without a sort value, see TABLE_FILTER.
+    public static readonly DependencyProperty SearchProperty = DependencyProperty.RegisterAttached("Search", typeof(string), typeof(ColumnLayout));
+    public static void SetSearch(DependencyObject column, string value) => column.SetValue(SearchProperty, value);
+    public static string? GetSearch(DependencyObject column) => (string?)column.GetValue(SearchProperty);
+
     public static readonly DependencyProperty KeyProperty = DependencyProperty.RegisterAttached("Key", typeof(string), typeof(ColumnLayout),
         new PropertyMetadata(null, OnKey));
     public static void SetKey(DependencyObject grid, string value) => grid.SetValue(KeyProperty, value);
@@ -35,13 +40,22 @@ public static class ColumnLayout
     {
         if (target is not DataGrid grid) return;
         bool applied = false;
+        var source = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(ItemsControl.ItemsSourceProperty, typeof(DataGrid));
+        EventHandler rows = (_, _) => ApplySort(grid);
         grid.Loaded += (_, _) =>
         {
+            // New rows come unsorted.
+            source.RemoveValueChanged(grid, rows);
+            source.AddValueChanged(grid, rows);
             if (applied) return;
             applied = true;
             Apply(grid);
+            ApplySort(grid);
             if (Window.GetWindow(grid) is { } window) window.Closing += (_, _) => Capture(grid);
         };
+        grid.Unloaded += (_, _) => source.RemoveValueChanged(grid, rows);
+        // The direction is set after this event.
+        grid.Sorting += (_, _) => grid.Dispatcher.BeginInvoke(() => Capture(grid));
         grid.ColumnReordered += (_, _) => Capture(grid);
         grid.PreviewMouseRightButtonUp += OnRightClick;
         grid.PreviewMouseMove += (_, args) =>
@@ -59,11 +73,21 @@ public static class ColumnLayout
         foreach (var (state, column) in saved)
         {
             column!.Visibility = state.Visible ? Visibility.Visible : Visibility.Collapsed;
-            if (state.Width is > 0) column.Width = new DataGridLength(state.Width.Value);
+            if (state.Width is > 0 && column.CanUserResize) column.Width = new DataGridLength(state.Width.Value);
             column.DisplayIndex = Math.Clamp(state.Index, 0, grid.Columns.Count - 1);
         }
         foreach (var added in grid.Columns.Where(c => saved.All(x => x.Column != c)).ToList())
             added.DisplayIndex = grid.Columns.IndexOf(added);
+    }
+
+    private static void ApplySort(DataGrid grid)
+    {
+        if (grid.ItemsSource is null || !_settings.Tables.TryGetValue(GetKey(grid)!, out var states)) return;
+        if (states.FirstOrDefault(s => s.Sort is not null) is not { } state || !Enum.TryParse(state.Sort, out System.ComponentModel.ListSortDirection direction)) return;
+        if (grid.Columns.FirstOrDefault(c => GetId(c) == state.Id) is not { SortMemberPath.Length: > 0 } sorted) return;
+        grid.Items.SortDescriptions.Clear();
+        grid.Items.SortDescriptions.Add(new(sorted.SortMemberPath, direction));
+        foreach (var column in grid.Columns) column.SortDirection = column == sorted ? direction : null;
     }
 
     private static void Capture(DataGrid grid)
@@ -75,6 +99,7 @@ public static class ColumnLayout
             Index = c.DisplayIndex,
             Visible = c.Visibility == Visibility.Visible,
             Width = c.Width.IsAbsolute ? c.Width.Value : null,
+            Sort = c.SortDirection?.ToString(),
         }).ToList();
         _save();
     }

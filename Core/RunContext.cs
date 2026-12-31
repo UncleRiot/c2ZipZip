@@ -44,6 +44,10 @@ public sealed class RunContext(CancellationToken token)
     /// <summary>The user chose incremental although more is selected than in the full backup.</summary>
     public bool KeepIncremental { get; set; }
     public RunProgress Progress { get; } = new();
+    /// <summary>Where a source file lies in the shadow copy; null without one.</summary>
+    public Func<string, string?>? SnapshotPath { get; set; }
+    /// <summary>A shadow copy that cannot be read is reported once, not for every file.</summary>
+    public bool SnapshotReported { get; set; }
     public IReadOnlyList<RunMessage> Messages => _messages;
     public bool HasWarnings => _messages.Any(m => m.Kind != MessageKind.Note);
 

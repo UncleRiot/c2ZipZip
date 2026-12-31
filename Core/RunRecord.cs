@@ -51,6 +51,14 @@ public sealed class RunRecord
     public TimeSpan? Remaining => TotalBytes is > 0 && Rate > 0 ? TimeSpan.FromSeconds(Math.Max(0, TotalBytes.Value - KeptBytes - Bytes) / Rate) : null;
 }
 
+// ANCHOR UPLOAD_CARRIER: a run that wrote nothing has nothing to upload, so the confirmation of a job
+// is that of its last run that did write.
+public static class UploadCarrier
+{
+    public static RunRecord? Of(IEnumerable<RunRecord> history, Guid jobId) =>
+        history.LastOrDefault(r => r.JobId == jobId && !r.Verify && r.Restore is null && r.WrittenBytes > 0);
+}
+
 // ANCHOR DAY_STATUS: the colour of a day in the calendar is its worst result; what still runs does not count.
 public static class DayStatus
 {

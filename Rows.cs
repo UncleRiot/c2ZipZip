@@ -266,6 +266,17 @@ public sealed class StorageRow(StorageTarget target, JobRunner runner) : Row
     }
 }
 
+/// <summary>One day of a job in the week view; Tone names the brush of its worst run.</summary>
+public sealed record WeekDay(Guid JobId, DateTime Date, string? Tone, string Tip, bool IsToday, bool IsSelected, bool Narrow, bool Bar, bool WeekStart);
+
+public sealed class WeekRow(JobDefinition job, IReadOnlyList<WeekDay> days) : Row
+{
+    public JobDefinition Job => job;
+    public string Name => job.Name;
+    public IReadOnlyList<WeekDay> Days => days;
+    public bool Bars => days.Count > 0 && days[0].Bar;
+}
+
 public sealed class SetRow(BackupSet set) : Row
 {
     public BackupSet Set => set;

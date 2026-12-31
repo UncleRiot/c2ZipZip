@@ -14,7 +14,11 @@ public partial class MainWindow
     private readonly Dictionary<Guid, ActivityWindow> _activity = [];
     private bool _closeWhenStopped;
 
-    private HistoryRow? SelectedHistory => (OverviewTab.IsChecked == true ? _overviewGrid ?? DayRuns : Histories).SelectedItem as HistoryRow;
+    private List<HistoryRow> SelectedHistories => Chosen(OverviewTab.IsChecked == true ? _overviewGrid ?? DayRuns : Histories);
+    private HistoryRow? SelectedHistory => Only(SelectedHistories);
+
+    private static List<HistoryRow> Chosen(DataGrid grid) => grid.SelectedItems.OfType<HistoryRow>().ToList();
+    private static HistoryRow? Only(List<HistoryRow> rows) => rows.Count == 1 ? rows[0] : null;
 
     private void InitializeRuns()
     {
@@ -124,11 +128,11 @@ public partial class MainWindow
         else CancelUploads(OpenUploads());
     }
 
-    private bool HasFinishedHistory => SelectedHistory is { StatusKey: not RunStatus.Running };
+    private static bool IsFinished(HistoryRow? row) => row is { StatusKey: not RunStatus.Running };
 
-    private void ViewLog()
+    private void ViewLog(System.Windows.Window owner, HistoryRow? row)
     {
-        if (SelectedHistory is { } row) OpenLog(this, row.Record, _runner.LogPath(row.Record));
+        if (row is not null) OpenLog(owner, row.Record, _runner.LogPath(row.Record));
     }
 
     public static void OpenLog(System.Windows.Window owner, RunRecord record, string file)
@@ -138,20 +142,28 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Ui.Warn(owner, ex.Message); }
     }
 
-    private void DeleteHistory()
+    private void DeleteHistory(System.Windows.Window owner, List<HistoryRow> selected)
     {
-        if (SelectedHistory is UploadHistoryRow upload) { RemoveUpload(upload.Task); return; }
-        if (SelectedHistory is not { } row || !HasFinishedHistory || !Ui.Confirm(this, L.Text("ConfirmDeleteHistory"))) return;
-        _uploads.RemoveAll(u => u.RunId == row.Record.Id);
+        var rows = selected.Where(IsFinished).ToList();
+        if (rows.Count == 0) return;
+        if (rows is [UploadHistoryRow single]) { RemoveUpload(single.Task, owner); return; }
+        if (!Ui.Confirm(owner, rows.Count == 1 ? L.Text("ConfirmDeleteHistory") : L.Text("ConfirmDeleteHistories", rows.Count))) return;
+        foreach (var row in rows)
+        {
+            if (row is UploadHistoryRow upload) { DropUpload(upload.Task); continue; }
+            _uploads.RemoveAll(u => u.RunId == row.Record.Id);
+            _runner.Remove(row.Record);
+        }
         SaveUploads();
-        _runner.Remove(row.Record);
         ShowJobs();
+        ShowHistory();
     }
 
     private void ShowActivity(Guid jobId, string jobName)
     {
         if (_activity.TryGetValue(jobId, out var open)) { open.Activate(); return; }
         var window = new ActivityWindow(_runner, jobId, jobName) { Owner = this };
+        AttachHistoryMenu(window, window.Runs, () => { ShowHistory(); window.Refresh(); });
         _activity[jobId] = window;
         window.Closed += (_, _) => _activity.Remove(jobId);
         window.Show();
@@ -164,14 +176,19 @@ public partial class MainWindow
         else OpenLog(this, row.Record, _runner.LogPath(row.Record));
     }
 
-    private void OnHistoriesKey(object sender, KeyEventArgs e) { if (e.Key == Key.Delete) DeleteHistory(); }
+    private void OnHistoriesKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Delete) DeleteHistory(this, SelectedHistories);
+        else if (e.Key == Key.Enter && SelectedHistory is { } row) { e.Handled = true; OpenEntry(this, row); }
+    }
     private void OnHistorySelected(object sender, SelectionChangedEventArgs e) => RefreshCommands();
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
         if (!_runner.IsBusy) return;
         e.Cancel = true;
-        if (_closeWhenStopped || !Ui.Confirm(this, L.Text("ConfirmClose"))) return;
+        if (_closeWhenStopped) return;
+        if (!Ui.Confirm(this, L.Text("ConfirmClose"))) { _exit = false; return; }
         _closeWhenStopped = true;
         await _runner.StopAsync();
         Close();

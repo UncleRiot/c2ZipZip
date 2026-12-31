@@ -137,7 +137,7 @@ public sealed partial class BackupEngine
             }
             try
             {
-                var scanner = new SourceScanner(job.Rules, Path.GetFullPath(storage.Path).TrimEnd('\\'), context);
+                var scanner = new SourceScanner(job.EffectiveRules, Path.GetFullPath(storage.Path).TrimEnd('\\'), context);
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 bool Needed(SourceFile file)
                 {

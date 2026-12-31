@@ -3,6 +3,9 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon, see TRAY; the manifest keeps the DPI setting for WPF. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>C2ZipZip</RootNamespace>
     <AssemblyName>c2ZipZip</AssemblyName>
@@ -14,10 +17,13 @@
     <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
   </PropertyGroup>
   <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
     <Compile Include="*.cs" />
     <ApplicationDefinition Include="App.xaml" />
     <Page Include="*.xaml" Exclude="App.xaml" />
     <Page Include="Themes\*.xaml" />
+    <PackageReference Include="System.Management" Version="10.0.14" />
     <ProjectReference Include="Core\c2ZipZip.Core.csproj" />
     <Content Include="Core\Languages\*.json" Link="languages\%(Filename)%(Extension)" TargetPath="languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="Resources\App.ico" />

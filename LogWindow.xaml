@@ -9,7 +9,7 @@
             <Button x:Name="IgnoreButton" DockPanel.Dock="Left" Style="{StaticResource DialogButton}" Margin="0" Content="{local:Loc IgnoreButton}" Visibility="Collapsed" Click="OnIgnore" />
             <Button DockPanel.Dock="Right" Style="{StaticResource DialogButton}" Margin="0" Content="{local:Loc Ok}" IsDefault="True" IsCancel="True" />
         </DockPanel>
-        <TabControl>
+        <TabControl local:ViewState.Key="LogTab">
             <TabItem Header="{local:Loc LogTabLog}">
                 <WebBrowser x:Name="Browser" Navigating="OnNavigating" />
             </TabItem>

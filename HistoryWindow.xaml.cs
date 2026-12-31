@@ -10,6 +10,8 @@ public partial class HistoryWindow : Window
 {
     private readonly Action<Window, HistoryRow> _open;
 
+
+
     public HistoryWindow(string name, IReadOnlyList<HistoryRow> rows, Action<Window, HistoryRow> open)
     {
         _open = open;
@@ -26,8 +28,11 @@ public partial class HistoryWindow : Window
             if (element is DataGridRow { Item: HistoryRow row }) { _open(this, row); return; }
     }
 
+
+
     private void OnKey(object sender, KeyEventArgs e)
     {
+
         if (e.Key != Key.Enter || Entries.SelectedItem is not HistoryRow row) return;
         e.Handled = true;
         _open(this, row);

@@ -20,6 +20,7 @@ public partial class ActivityWindow : Window
         _jobId = jobId;
         _jobName = jobName;
         InitializeComponent();
+        WindowPlacement.Track(this, "Activity");
         Ui.Prepare(this);
         // ANCHOR ACTIVITY_DETAILS: the job, then what is read, then what is written; a little space between them.
         Fill(Details, "ActivityJobName", "ActivityType", "ActivityStatus", "ActivityOperation", "StorageLabel",

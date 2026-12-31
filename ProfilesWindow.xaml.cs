@@ -11,14 +11,16 @@ public partial class ProfilesWindow : Window
     private readonly bool _pick;
     private readonly HashSet<Guid> _ticked = [];
 
-    public ProfilesWindow(ProfileLibrary library, bool pick)
+    public ProfilesWindow(ProfileLibrary library, bool pick, IEnumerable<Guid>? linked = null)
     {
+        _ticked.UnionWith(linked ?? []);
         _library = library;
         _pick = pick;
         InitializeComponent();
+        WindowPlacement.Track(this, "Profiles");
         Ui.Prepare(this);
-        Title = L.Text(pick ? "AddProfiles" : "MenuProfiles").TrimEnd('…');
-        Hint.Text = L.Text(pick ? "PickProfilesHint" : "ProfilesHint");
+        Title = L.Text(linked is not null ? "LinkLists" : pick ? "AddProfiles" : "MenuProfiles").TrimEnd('…');
+        Hint.Text = L.Text(linked is not null ? "LinkHint" : pick ? "PickProfilesHint" : "ProfilesHint");
         OkButton.Visibility = pick ? Visibility.Visible : Visibility.Collapsed;
         CloseButton.Content = L.Text(pick ? "Cancel" : "Close");
         FromJobButton.IsEnabled = library.Jobs.Count > 0;
@@ -108,6 +110,9 @@ public partial class ProfilesWindow : Window
         if (Selected is not { } profile) return;
         var dialog = new SelectionWindow(profile, _library) { Owner = this };
         if (dialog.ShowDialog() != true) return;
+        static IEnumerable<string> Shared(SelectionProfile list) => list.Rules.Where(ListLinks.IsShared).Select(r => r.Path).Order(StringComparer.OrdinalIgnoreCase);
+        if (LinkedJobs(profile) is { Length: > 0 } jobs && !Shared(profile).SequenceEqual(Shared(dialog.Profile!), StringComparer.OrdinalIgnoreCase)
+            && !Ui.Confirm(this, L.Text("ConfirmLinkedChange", jobs))) return;
         _library.Items[_library.Items.IndexOf(profile)] = dialog.Profile!;
         _library.Save();
         Show(dialog.Profile!.Id);
@@ -116,10 +121,13 @@ public partial class ProfilesWindow : Window
     private void OnDelete(object sender, RoutedEventArgs e)
     {
         if (Selected is not { } profile || !Ui.Confirm(this, L.Text("ConfirmDeleteProfile", profile.Name))) return;
+        if (LinkedJobs(profile) is { Length: > 0 } jobs && !Ui.Confirm(this, L.Text("ConfirmLinkedDelete", jobs))) return;
         _library.Items.Remove(profile);
         _library.Save();
         Show(null);
     }
+
+    private string LinkedJobs(SelectionProfile list) => string.Join('\n', _library.Jobs.Where(j => j.Lists.Linked.Contains(list.Id)).Select(j => j.Name));
 
     private void OnOk(object sender, RoutedEventArgs e) => DialogResult = true;
 }

@@ -33,6 +33,7 @@ public partial class CatalogWindow : Window
     public CatalogWindow(string catalogFolder, SetRow set)
     {
         InitializeComponent();
+        WindowPlacement.Track(this, "Catalog");
         Ui.Prepare(this);
         var root = new Node("", "IconFolder");
         int count = 0, only = 0;

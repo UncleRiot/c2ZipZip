@@ -43,6 +43,7 @@ public partial class OptionsWindow : Window
         _isCloud = isCloud;
         (VerifyFull, VerifyIncremental) = (full, incremental);
         InitializeComponent();
+        WindowPlacement.Track(this, "Options");
         Ui.Prepare(this);
         _suggested = L.Text("VerifyName", job.Name);
         VerifyCheck.IsChecked = verifyName is not null;
@@ -69,6 +70,7 @@ public partial class OptionsWindow : Window
         MirrorFolder.Text = _folderSuggested ?? job.MirrorFolder;
         ShowMirrorTarget();
         PreScanBox.IsChecked = job.PreScan;
+        ShadowBox.IsChecked = job.Shadow;
         FullAfterDays.Text = job.FullAfterDays.ToString();
         FullAfterCount.Text = job.FullAfterIncrementals.ToString();
         Show(job.Full, FullKeep, FullUnit, FullCompression);
@@ -260,6 +262,7 @@ public partial class OptionsWindow : Window
         if (ToMirror) _job.MirrorFolder = folder;
         _job.StorageId = Storages.SelectedValue as Guid?;
         _job.PreScan = PreScanBox.IsChecked == true;
+        _job.Shadow = ShadowBox.IsChecked == true;
         (_job.FullAfterDays, _job.FullAfterIncrementals) = (afterDays, afterCount);
         Apply(_job.Full, full, FullUnit, FullCompression);
         Apply(_job.Incremental, incremental, IncrementalUnit, IncrementalCompression);

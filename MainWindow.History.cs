@@ -42,8 +42,41 @@ public partial class MainWindow
         return h => h is UploadHistoryRow upload ? upload.Task.JobId == jobId : ids.Contains(h.Record.JobId);
     }
 
-    private void OpenJobHistory(string name, Func<HistoryRow, bool> wanted) =>
-        new HistoryWindow(name, _historyRows.Where(wanted).ToList(), OpenEntry) { Owner = this }.Show();
+    // ANCHOR HISTORY_COMMANDS: what a history entry offers, the same in every table of entries.
+    private RibbonGroup[] HistoryGroups(Window owner, Func<List<HistoryRow>> selected, Action done) =>
+    [
+        new("GroupHistory", [new("CommandViewLog", "IconLog", () => ViewLog(owner, Only(selected())), () => IsFinished(Only(selected()))),
+            new("CommandReconfigure", "IconEdit", () => Reconfigure(owner, Only(selected())), () => CanReconfigure(Only(selected()))),
+            new("CommandDelete", "IconDelete", () => { DeleteHistory(owner, selected()); done(); }, () => selected().Any(IsFinished))]),
+    ];
+
+    private void OpenJobHistory(string name, Func<HistoryRow, bool> wanted)
+    {
+        var window = new HistoryWindow(name, _historyRows.Where(wanted).ToList(), OpenEntry) { Owner = this };
+        void Reload()
+        {
+            ShowHistory();
+            FillHistory(window.Entries, _historyRows.Where(wanted).ToList());
+        }
+        AttachHistoryMenu(window, window.Entries, Reload);
+        window.Show();
+    }
+
+    // A table of entries in a window of its own: the same menu and keys as in the main window.
+    private void AttachHistoryMenu(Window owner, DataGrid grid, Action done)
+    {
+        // The job history itself is greyed out: these tables already are one.
+        RibbonGroup[] groups = [.. HistoryGroups(owner, () => Chosen(grid), done), new("", [new("CommandJobHistory", "IconLog")])];
+        grid.ContextMenu = BuildContextMenu(groups);
+        grid.SelectionChanged += (_, _) => { foreach (var command in groups.SelectMany(g => g.Commands)) command.Refresh(); };
+        grid.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Delete) return;
+            e.Handled = true;
+            DeleteHistory(owner, Chosen(grid));
+            done();
+        };
+    }
 
     private void OpenEntry(Window owner, HistoryRow row)
     {

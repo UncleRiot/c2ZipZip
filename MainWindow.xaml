@@ -45,32 +45,98 @@
             <!-- ANCHOR OVERVIEW_VIEW: calendar and one-time jobs above, the runs of the chosen day below. -->
             <Grid x:Name="OverviewView" Visibility="Collapsed">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="290" MinHeight="290" /><RowDefinition Height="Auto" /><RowDefinition Height="*" MinHeight="90" />
+                    <RowDefinition Height="325" MinHeight="325" /><RowDefinition Height="Auto" /><RowDefinition Height="*" MinHeight="90" />
                 </Grid.RowDefinitions>
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <Border BorderBrush="{DynamicResource RibbonLineBrush}" BorderThickness="0,0,1,0" Padding="12,6">
-                        <DockPanel Width="294" LastChildFill="False">
-                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                                <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Width="28" Content="◂" FontSize="14" VerticalContentAlignment="Center" ToolTip="{local:Loc PreviousMonth}" AutomationProperties.Name="{local:Loc PreviousMonth}" Click="OnPreviousMonth" />
-                                <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Width="28" Content="▸" FontSize="14" VerticalContentAlignment="Center" ToolTip="{local:Loc NextMonth}" AutomationProperties.Name="{local:Loc NextMonth}" Click="OnNextMonth" />
-                                <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="{local:Loc Today}" VerticalContentAlignment="Center" Click="OnToday" />
-                                <TextBlock x:Name="MonthTitle" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <UniformGrid x:Name="CalendarDays" DockPanel.Dock="Top" Columns="7" Rows="7" Height="238" />
-                        </DockPanel>
+                    <Border BorderBrush="{DynamicResource RibbonLineBrush}" BorderThickness="0,0,1,0" Padding="12,2,12,6">
+                        <!-- ANCHOR WEEK_VIEW: the calendar, or one line per job with its last seven days. -->
+                        <TabControl x:Name="OverviewTabs" local:ViewState.Key="OverviewTab" MinWidth="294" Padding="0" BorderThickness="0" Background="Transparent" SelectionChanged="OnOverviewTabChanged">
+                            <TabItem x:Name="CalendarTab" Header="{local:Loc TabCalendar}">
+                                <DockPanel Width="294" LastChildFill="False">
+                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                                        <Button DockPanel.Dock="Left" Style="{StaticResource ArrowButton}" Width="28" ToolTip="{local:Loc PreviousMonth}" AutomationProperties.Name="{local:Loc PreviousMonth}" Click="OnPreviousMonth"><Path Style="{StaticResource ArrowLeft}" /></Button>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource ArrowButton}" Width="28" ToolTip="{local:Loc NextMonth}" AutomationProperties.Name="{local:Loc NextMonth}" Click="OnNextMonth"><Path Style="{StaticResource ArrowRight}" /></Button>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource FlatButton}" Content="{local:Loc Today}" VerticalContentAlignment="Center" Click="OnToday" />
+                                        <TextBlock x:Name="MonthTitle" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <UniformGrid x:Name="CalendarDays" DockPanel.Dock="Top" Columns="7" Rows="7" Height="238" />
+                                </DockPanel>
+                            </TabItem>
+                            <TabItem Header="{local:Loc TabWeek}">
+                                <DockPanel>
+                                    <local:TableFilter DockPanel.Dock="Top" Table="{Binding ElementName=Week}" HorizontalAlignment="Left" />
+                                    <DataGrid x:Name="Week" local:ColumnLayout.Key="WeekDays" CanUserReorderColumns="False" Style="{StaticResource Table}" HorizontalAlignment="Left" SelectionChanged="OnRowSelected" MouseDoubleClick="OnWeekDoubleClick" PreviewKeyDown="OnWeekKey">
+                                        <DataGrid.Columns>
+                                            <DataGridTemplateColumn Header="{local:Loc ColumnJob}" local:ColumnLayout.Id="ColumnJob" Width="140" MinWidth="60" MaxWidth="600" SortMemberPath="Name">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTemplateColumn x:Name="DaysColumn" local:ColumnLayout.Id="ColumnLastDays" Width="150" CanUserResize="False">
+                                                <!-- The header carries the switch between one and two weeks. -->
+                                                <DataGridTemplateColumn.HeaderTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Loaded="OnDaysHeaderLoaded">
+                                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,-14,0">
+                                                                <Button Style="{StaticResource ArrowButton}" Tag="-1" ToolTip="{local:Loc SwitchDays}" AutomationProperties.Name="{local:Loc SwitchDays}" Click="OnSwitchDays">
+                                                                    <Path Style="{StaticResource ArrowLeft}" />
+                                                                </Button>
+                                                                <Button Style="{StaticResource ArrowButton}" ToolTip="{local:Loc SwitchDays}" AutomationProperties.Name="{local:Loc SwitchDays}" Click="OnSwitchDays">
+                                                                    <Path Style="{StaticResource ArrowRight}" />
+                                                                </Button>
+                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.HeaderTemplate>
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <ItemsControl ItemsSource="{Binding Days}" Focusable="False">
+                                                            <ItemsControl.Style>
+                                                                <Style TargetType="ItemsControl">
+                                                                    <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></Setter.Value></Setter>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Bars}" Value="True">
+                                                                            <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><local:BarPanel /></ItemsPanelTemplate></Setter.Value></Setter>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </ItemsControl.Style>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Button Style="{StaticResource WeekDay}" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}" Click="OnWeekDay" />
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DockPanel>
+                            </TabItem>
+                        </TabControl>
                     </Border>
                     <DockPanel Grid.Column="1">
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Text="{local:Loc OneTimeJobs}" />
+                        <Grid DockPanel.Dock="Top">
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="{local:Loc OneTimeJobs}" />
+                            <local:TableFilter Table="{Binding ElementName=OneTimeJobs}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0" />
+                        </Grid>
                         <Grid>
                             <local:HistoryGrid x:Name="OneTimeJobs" local:ColumnLayout.Key="OneTimeJobs" SelectionChanged="OnOverviewSelected" MouseDoubleClick="OnHistoryDoubleClick" PreviewKeyDown="OnHistoriesKey" />
                             <TextBlock x:Name="NoOneTimeHint" Style="{StaticResource EmptyHint}" Text="{local:Loc NoOneTimeJobs}" />
                         </Grid>
                     </DockPanel>
                 </Grid>
-                <GridSplitter Grid.Row="1" Style="{StaticResource HorizontalSplitter}" />
+                <GridSplitter local:ViewState.Key="OverviewSplit" Grid.Row="1" Style="{StaticResource HorizontalSplitter}" />
                 <DockPanel Grid.Row="2">
-                    <TextBlock x:Name="DayTitle" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" />
+                    <Grid DockPanel.Dock="Top">
+                        <TextBlock x:Name="DayTitle" Style="{StaticResource SectionTitle}" />
+                        <local:TableFilter Table="{Binding ElementName=DayRuns}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0" />
+                    </Grid>
                     <Grid>
                         <local:HistoryGrid x:Name="DayRuns" local:ColumnLayout.Key="DayRuns" SelectionChanged="OnOverviewSelected" MouseDoubleClick="OnHistoryDoubleClick" PreviewKeyDown="OnHistoriesKey" />
                         <TextBlock x:Name="NoDayHint" Style="{StaticResource EmptyHint}" Text="{local:Loc DayEmpty}" />
@@ -84,11 +150,14 @@
                     <RowDefinition Height="3*" MinHeight="90" /><RowDefinition Height="Auto" /><RowDefinition Height="2*" MinHeight="90" />
                 </Grid.RowDefinitions>
                 <DockPanel>
-                    <TextBlock x:Name="JobsTitle" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" />
+                    <Grid DockPanel.Dock="Top">
+                        <TextBlock x:Name="JobsTitle" Style="{StaticResource SectionTitle}" />
+                        <local:TableFilter x:Name="JobsFilter" Table="{Binding ElementName=Jobs}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0" />
+                    </Grid>
                     <Grid>
                         <DataGrid x:Name="Jobs" local:ColumnLayout.Key="Jobs" Style="{StaticResource Table}" RowStyle="{StaticResource JobTableRow}" SelectionChanged="OnRowSelected" MouseDoubleClick="OnJobDoubleClick" PreviewKeyDown="OnJobsKey">
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="250">
+                                <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" local:ColumnLayout.Search="Name" Width="250">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal" Margin="{Binding Indent}">
@@ -116,7 +185,7 @@
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
                                                 <Image Source="{Binding StatusIcon}" Width="16" Height="16" Margin="0,0,5,0" />
-                                                <TextBlock Text="{Binding Status}" Style="{StaticResource JobStatusText}" />
+                                                <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" Style="{StaticResource JobStatusText}" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -135,9 +204,12 @@
                         <TextBlock x:Name="NoJobsHint" Style="{StaticResource EmptyHint}" Text="{local:Loc NoJobs}" />
                     </Grid>
                 </DockPanel>
-                <GridSplitter Grid.Row="1" Style="{StaticResource HorizontalSplitter}" />
+                <GridSplitter local:ViewState.Key="MonitorSplit" Grid.Row="1" Style="{StaticResource HorizontalSplitter}" />
                 <DockPanel Grid.Row="2">
-                    <TextBlock x:Name="HistoriesTitle" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" />
+                    <Grid DockPanel.Dock="Top">
+                        <TextBlock x:Name="HistoriesTitle" Style="{StaticResource SectionTitle}" />
+                        <local:TableFilter Table="{Binding ElementName=Histories}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0" />
+                    </Grid>
                     <Grid>
                         <local:HistoryGrid x:Name="Histories" local:ColumnLayout.Key="Histories" SelectionChanged="OnHistorySelected" MouseDoubleClick="OnHistoryDoubleClick" PreviewKeyDown="OnHistoriesKey" />
                         <TextBlock x:Name="NoHistoryHint" Style="{StaticResource EmptyHint}" Text="{local:Loc NoHistory}" />
@@ -148,11 +220,14 @@
             <!-- ANCHOR STORAGE_VIEW -->
             <Grid x:Name="StorageView" Visibility="Collapsed">
             <DockPanel x:Name="AllStorageView">
-                <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Text="{local:Loc AllStorage}" />
+                <Grid DockPanel.Dock="Top">
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="{local:Loc AllStorage}" />
+                    <local:TableFilter Table="{Binding ElementName=Storages}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,0,0" />
+                </Grid>
                 <Grid>
                     <DataGrid x:Name="Storages" local:ColumnLayout.Key="Storages" Style="{StaticResource Table}" RowHeight="36" SelectionChanged="OnRowSelected" MouseDoubleClick="OnStorageDoubleClick" PreviewKeyDown="OnStoragesKey">
                         <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="325">
+                            <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" local:ColumnLayout.Search="Name" Width="325">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Background="Transparent" ToolTip="{Binding SyncText}">
@@ -164,7 +239,7 @@
                             </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="{local:Loc ColumnState}" local:ColumnLayout.Id="ColumnState" Width="140" Binding="{Binding State}" />
                                 <DataGridTextColumn Header="{local:Loc ColumnStorageType}" local:ColumnLayout.Id="ColumnStorageType" Width="110" Binding="{Binding Type}" />
-                            <DataGridTemplateColumn Header="{local:Loc ColumnCapacity}" local:ColumnLayout.Id="ColumnCapacity" Width="250">
+                            <DataGridTemplateColumn Header="{local:Loc ColumnCapacity}" local:ColumnLayout.Id="ColumnCapacity" local:ColumnLayout.Search="Capacity" Width="250">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Width="236" HorizontalAlignment="Left">
@@ -185,10 +260,13 @@
             <DockPanel x:Name="SetsView" Visibility="Collapsed">
                 <Grid DockPanel.Dock="Top">
                     <TextBlock x:Name="SetsTitle" Style="{StaticResource SectionTitle}" />
-                    <Button Style="{StaticResource DialogButton}" Margin="8,2,0,2" HorizontalAlignment="Left" Content="{local:Loc BackToStorage}" Click="OnBackToStorages" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                        <Button Style="{StaticResource DialogButton}" Margin="8,2,0,2" Content="{local:Loc BackToStorage}" Click="OnBackToStorages" />
+                        <local:TableFilter Table="{Binding ElementName=Sets}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                    </StackPanel>
                 </Grid>
                 <Grid>
-                    <DataGrid x:Name="Sets" local:ColumnLayout.Key="BackupSets" Style="{StaticResource Table}" RowStyle="{StaticResource SetTableRow}" SelectionMode="Extended" SelectionChanged="OnSetSelected" MouseDoubleClick="OnSetDoubleClick" PreviewKeyDown="OnSetsKey">
+                    <DataGrid x:Name="Sets" local:ColumnLayout.Key="BackupSets" Style="{StaticResource Table}" RowStyle="{StaticResource SetTableRow}" SelectionChanged="OnSetSelected" MouseDoubleClick="OnSetDoubleClick" PreviewKeyDown="OnSetsKey">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="{local:Loc ColumnJob}" local:ColumnLayout.Id="ColumnJob" Width="260" Binding="{Binding Job}" />
                             <DataGridTextColumn Header="{local:Loc ColumnDate}" local:ColumnLayout.Id="ColumnDate" Width="160" Binding="{Binding StartText}" SortMemberPath="Started" />

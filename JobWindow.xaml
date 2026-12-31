@@ -36,6 +36,7 @@
                         <Button Style="{StaticResource DialogButton}" Content="{local:Loc AddProfiles}" Click="OnAddLists" />
                         <Button Style="{StaticResource DialogButton}" Content="{local:Loc EditSources}" Click="OnEditSources" />
                     </StackPanel>
+                    <!-- A job is always edited from the overview; the tab is deliberately not remembered. -->
                     <TabControl>
                         <TabItem Header="{local:Loc TabOverview}">
                             <DockPanel>
@@ -54,7 +55,7 @@
                                                 <!-- The same boxes as in the selection window, for reading only. -->
                                                 <Button DockPanel.Dock="Left" Style="{StaticResource StateBox}" IsHitTestVisible="False" AutomationProperties.Name="{Binding Name}" />
                                                 <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,4,0" />
-                                                <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}" TextWrapping="Wrap" Loaded="OnSourceNameLoaded" />
+                                                <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}" TextTrimming="CharacterEllipsis" Loaded="OnSourceNameLoaded" />
                                             </DockPanel>
                                         </HierarchicalDataTemplate>
                                     </TreeView.ItemTemplate>

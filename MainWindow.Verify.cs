@@ -33,7 +33,7 @@ public partial class MainWindow
     private readonly Queue<Guid> _fingerprints = new();
     private UploadWindow? _verifyWindow;
 
-    private VerifyRow? SelectedVerify => Jobs.SelectedItem as VerifyRow;
+    private VerifyRow? SelectedVerify => SingleJobRow as VerifyRow;
 
     private void InitializeVerify(string settingsFolder)
     {
@@ -236,6 +236,7 @@ public partial class MainWindow
             state.Attempts = again ? state.Attempts + 1 : 0;
             state.Manual = again && live.Manual;
             if (status == VerifyStatus.Passed && run is { Uploaded: false }) { run.Uploaded = true; _runner.Update(); }
+            if (status == VerifyStatus.Passed && run is not null && UploadCarrier.Of(_runner.History, run.JobId) is { Uploaded: false } written) { written.Uploaded = true; _runner.Update(); }
         }
         // Fingerprints only: a broken file must not stay unnoticed.
         else if (run is not null && lines.Any(l => l.Line.Result >= FileResult.Missing))
@@ -261,7 +262,9 @@ public partial class MainWindow
         if (last is null || last.Status is not (RunStatus.Success or RunStatus.Warnings)) return null;
         var states = _data.Verifies.Where(v => v.JobId == jobId).Select(v => (Job: v, State: StateOf(v))).ToList();
         if (states.Any(v => v.State.Status == VerifyStatus.Failed)) return (RunStatus.Failed, L.Text("GateVerifyFailed"));
-        if (last.Uploaded == false) return (RunStatus.Warnings, L.Text("GateUploadOpen"));
+        // The reason belongs into the status: without the connection nothing can ever be confirmed.
+        if ((UploadCarrier.Of(_runner.History, jobId) ?? last).Uploaded == false)
+            return (RunStatus.Warnings, L.Text(!_rclone.Enabled ? "GateUploadOff" : _rclone.Latest is null ? "GateUploadSilent" : "GateUploadOpen"));
         foreach (var (verify, state) in states.Where(v => v.Job.AfterBackup))
         {
             if (_live?.Verify == verify) return (RunStatus.Running, L.Text("GateVerifyRunning"));

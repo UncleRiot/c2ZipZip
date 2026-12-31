@@ -28,6 +28,7 @@ public partial class RestoreWindow : Window
         _running = running;
         _start = start;
         InitializeComponent();
+        WindowPlacement.Track(this, "Restore");
         Ui.Prepare(this);
 
         var settings = start.Settings ?? new RestoreJob();

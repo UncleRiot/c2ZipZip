@@ -134,7 +134,7 @@ public sealed partial class BackupEngine(string catalogFolder, string nameScheme
             name = kept.ZipBase ?? name;
             context.Note(L.Text("LogContinued", broken.Started.ToString("g"), kept.Files.Count.ToString("N0"), Format.Size(kept.Files.Values.Sum(f => f.State.Size))));
         }
-        if (!incremental) catalog.SetMeta(SelectionKey(id), JsonSerializer.Serialize(job.Rules));
+        if (!incremental) catalog.SetMeta(SelectionKey(id), JsonSerializer.Serialize(job.EffectiveRules));
         var status = RunStatus.Failed;
         bool sourceMissing = false;
         // What earlier runs wrote is not counted as the work of this one.
@@ -200,7 +200,7 @@ public sealed partial class BackupEngine(string catalogFolder, string nameScheme
             try
             {
                 catalog.ClearDeleted(id);
-                var scanner = new SourceScanner(job.Rules, Path.GetFullPath(storage.Path).TrimEnd('\\'), context);
+                var scanner = new SourceScanner(job.EffectiveRules, Path.GetFullPath(storage.Path).TrimEnd('\\'), context);
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 long valid = 0;
                 bool Needed(SourceFile file)
@@ -287,7 +287,7 @@ public sealed partial class BackupEngine(string catalogFolder, string nameScheme
 
     private static bool SelectedMore(Catalog catalog, long full, JobDefinition job) =>
         catalog.Meta(SelectionKey(full)) is { } selected
-        && Selection.Widened(JsonSerializer.Deserialize<List<SelectionRule>>(selected) ?? [], job.Rules);
+        && Selection.Widened(JsonSerializer.Deserialize<List<SelectionRule>>(selected) ?? [], job.EffectiveRules);
 
     // ANCHOR FULL_DUE: the limits of the job for a new full backup; whichever is reached first. Null if none is.
     private static string? FullDue(JobDefinition job, IReadOnlyList<CatalogRun> runs, CatalogRun full, DateTime now)
@@ -327,8 +327,30 @@ public sealed partial class BackupEngine(string catalogFolder, string nameScheme
     // Mirror workers call this side by side: the catalog guards itself and the messages, the progress its byte count.
     private static bool CopyFile(SourceFile file, string target, ZipSet? zips, Catalog catalog, long run, byte[][] buffers, RunContext context, RunRecord record, Action? replace = null, string? place = null)
     {
-        FileStream source;
-        try { source = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan); }
+        static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
+        FileStream? source = null;
+        // ANCHOR SHADOW_READ: from the shadow copy if there is one, else directly as without it. Size and time
+        // are those of what is read, so a file that changed since is taken again by the next run.
+        if (context.SnapshotPath?.Invoke(file.Path) is { } copy)
+        {
+            try
+            {
+                source = Open(copy);
+                file = file with { Size = source.Length, ModifiedUtc = File.GetLastWriteTimeUtc(copy) };
+            }
+            // Newer than the shadow copy.
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+            {
+                lock (catalog)
+                    if (!context.SnapshotReported)
+                    {
+                        context.SnapshotReported = true;
+                        context.Warn(L.Text("LogShadowRead", copy, ex.Message));
+                    }
+            }
+        }
+        try { source ??= Open(file.Path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             lock (catalog) context.Skip("LogFileSkipped", file.Path, ex);

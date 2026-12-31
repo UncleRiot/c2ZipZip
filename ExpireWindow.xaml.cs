@@ -11,6 +11,7 @@ public partial class ExpireWindow : Window
     public ExpireWindow(IReadOnlyList<BackupSet> chosen, IReadOnlyList<BackupSet> dependents)
     {
         InitializeComponent();
+        WindowPlacement.Track(this, "Expire");
         Ui.Prepare(this);
         Chosen.ItemsSource = chosen.Select(Line).ToList();
         Dependents.ItemsSource = dependents.OrderBy(s => s.Started).Select(Line).ToList();

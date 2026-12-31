@@ -28,6 +28,7 @@
                     <Separator />
                     <MenuItem Header="{local:Loc Copy}" Click="OnCopy" />
                     <MenuItem Header="{local:Loc Paste}" Click="OnPaste" />
+                    <MenuItem x:Name="ToList" Header="{local:Loc ToList}" Visibility="Collapsed" />
                 </ContextMenu>
             </ListBox.ContextMenu>
         </ListBox>

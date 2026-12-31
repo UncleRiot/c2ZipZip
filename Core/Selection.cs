@@ -8,6 +8,8 @@ public sealed class SelectionRule
 {
     public string Path { get; set; } = "";
     public RuleKind Kind { get; set; }
+    /// <summary>Ticked by hand where a pattern leaves it out; only such a rule beats patterns.</summary>
+    public bool Forced { get; set; }
 }
 
 // ANCHOR SELECTION_RULES: single source for what a job backs up. Tree, "Selection Details"
@@ -50,8 +52,24 @@ public static class Selection
     }
 
     /// <summary>One click: tick → red cross → empty → tick. A partly selected node gets ticked.</summary>
-    public static void Cycle(List<SelectionRule> rules, string path)
+    public static void Cycle(List<SelectionRule> rules, string path, bool isFolder = true, IReadOnlyCollection<SelectionRule>? shared = null)
     {
+        // The patterns of linked lists count, but are never changed here.
+        List<SelectionRule> All(IEnumerable<SelectionRule> own) => [.. own, .. shared ?? []];
+        // ANCHOR PATTERN_EXCEPTION: a tick beats a pattern, for this folder or file only. Where a pattern leaves
+        // it out, a click ticks it; the next click takes the tick back and the pattern counts again.
+        if (ExcludedBy(All(rules), path, isFolder) is not null)
+        {
+            rules.RemoveAll(r => !IsPattern(r.Path) && (r.Path.Equals(path, Ignore) || IsBelow(r.Path, path)));
+            rules.Add(new SelectionRule { Path = path, Kind = RuleKind.Include, Forced = true });
+            return;
+        }
+        var without = rules.Where(r => IsPattern(r.Path) || !r.Path.Equals(path, Ignore) && !IsBelow(r.Path, path)).ToList();
+        if (rules.Any(r => r.Forced && r.Path.Equals(path, Ignore)) && State(rules, path) == NodeState.Checked && ExcludedBy(All(without), path, isFolder) is not null)
+        {
+            rules.RemoveAll(r => !without.Contains(r));
+            return;
+        }
         var state = State(rules, path);
         rules.RemoveAll(r => !IsPattern(r.Path) && (r.Path.Equals(path, Ignore) || IsBelow(r.Path, path)));
         var inherited = Inherited(rules, path);
@@ -77,17 +95,88 @@ public static class Selection
         var sources = rules.Where(r => r.Kind == RuleKind.Include && !IsPattern(r.Path) && IsBelow(path, r.Path))
             .Select(r => r.Path.TrimEnd('\\').Length).ToList();
 
-        return !Hits(patterns, sources, path, isFolder);
+        return !Hits(patterns, sources, path, isFolder, Ticked(rules, path));
+    }
+
+    // Down to the deepest ticked folder above the path (or the path itself) patterns do not count.
+    private static int Ticked(IEnumerable<SelectionRule> rules, string path) =>
+        rules.Where(r => r.Forced && r.Kind == RuleKind.Include && !IsPattern(r.Path) && (r.Path.Equals(path, Ignore) || IsBelow(path, r.Path)))
+            .Select(r => r.Path.TrimEnd('\\').Length).DefaultIfEmpty(0).Max();
+
+    // ANCHOR PATTERN_STATE: what the views show, so that they never tick what a pattern leaves out.
+    /// <summary>The pattern that leaves out a path which the path rules select; null if none does.</summary>
+    public static string? ExcludedBy(IReadOnlyCollection<SelectionRule> rules, string path, bool isFolder)
+    {
+        if ((Own(rules, path) ?? Inherited(rules, path)) != RuleKind.Include) return null;
+        var sources = rules.Where(r => r.Kind == RuleKind.Include && !IsPattern(r.Path) && IsBelow(path, r.Path))
+            .Select(r => r.Path.TrimEnd('\\').Length).ToList();
+        return rules.Where(r => r.Kind != RuleKind.Include && IsPattern(r.Path)).Select(r => r.Path)
+            .FirstOrDefault(p => Hits([p], sources, path, isFolder, Ticked(rules, path)));
+    }
+
+    /// <summary>What patterns without wildcards really leave out below a folder. Only places that can be told
+    /// without searching are looked at: counted from a source, or a name directly in the folder.</summary>
+    public static IEnumerable<string> PatternHits(IReadOnlyCollection<SelectionRule> rules, string folder, Func<string, bool, bool>? exists = null)
+    {
+        exists ??= (path, onlyFolder) => Directory.Exists(path) || !onlyFolder && File.Exists(path);
+        var sources = rules.Where(r => r.Kind == RuleKind.Include && !IsPattern(r.Path)).Select(r => r.Path.TrimEnd('\\')).ToList();
+        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pattern in rules.Where(r => r.Kind != RuleKind.Include && IsPattern(r.Path)).Select(r => r.Path))
+        {
+            if (pattern.AsSpan().IndexOfAny('*', '?') >= 0) continue;
+            string relative = pattern.Trim('\\');
+            if (relative.Length == 0) continue;
+            var places = pattern.TrimEnd('\\').Contains('\\') ? sources : [folder.TrimEnd('\\')];
+            foreach (var place in places)
+            {
+                string path = place + '\\' + relative;
+                if (IsBelow(path, folder) && ExcludedBy(rules, path, true) is not null && exists(path, pattern.EndsWith('\\')) && found.Add(path))
+                    yield return path;
+            }
+        }
+    }
+
+    /// <summary>The state of the box, patterns included.</summary>
+    public static NodeState Shown(IReadOnlyCollection<SelectionRule> rules, string path, bool isFolder, Func<string, bool, bool>? exists = null)
+    {
+        var state = State(rules, path);
+        if (state is NodeState.Empty or NodeState.Excluded) return state;
+        if (ExcludedBy(rules, path, isFolder) is not null)
+            // Something ticked inside is backed up in spite of the pattern.
+            return rules.Any(r => r.Forced && r.Kind == RuleKind.Include && IsBelow(r.Path, path)) ? NodeState.Partial : NodeState.Excluded;
+        return state == NodeState.Checked && isFolder && PatternHits(rules, path, exists).Any() ? NodeState.Partial : state;
+    }
+
+    /// <summary>The pattern an exception stands against; null if no pattern asks for it.</summary>
+    public static string? ExceptionFrom(IReadOnlyCollection<SelectionRule> rules, SelectionRule exception) =>
+        ExcludedBy(rules.Where(r => r != exception).Append(new SelectionRule { Path = exception.Path, Kind = RuleKind.Include }).ToList(),
+            exception.Path, isFolder: !File.Exists(exception.Path));
+
+    public static void RemovePattern(List<SelectionRule> rules, string pattern)
+    {
+        rules.RemoveAll(r => r.Kind != RuleKind.Include && r.Path.Equals(pattern, Ignore));
+        Settle(rules);
+    }
+
+    /// <summary>Exceptions without their pattern go, or stay as the plain tick they still have to be.</summary>
+    public static void Settle(List<SelectionRule> rules, IReadOnlyCollection<SelectionRule>? shared = null)
+    {
+        foreach (var exception in rules.Where(r => r.Forced).ToList())
+        {
+            if (ExceptionFrom([.. rules, .. shared ?? []], exception) is not null) continue;
+            exception.Forced = false;
+            if (Inherited(rules.Where(r => r != exception), exception.Path) == RuleKind.Include) rules.Remove(exception);
+        }
     }
 
     // True if a pattern matches the path or a folder above it.
-    private static bool Hits(List<string> patterns, List<int> sources, string path, bool isFolder)
+    private static bool Hits(List<string> patterns, List<int> sources, string path, bool isFolder, int ticked = 0)
     {
         for (int end = path.IndexOf('\\'); end >= 0;)
         {
             int next = path.IndexOf('\\', end + 1);
             string item = next < 0 ? path : path[..next];
-            if (item.Length > end + 1 && patterns.Any(p => Matches(p, item, next >= 0 || isFolder, sources))) return true;
+            if (item.Length > end + 1 && item.Length > ticked && patterns.Any(p => Matches(p, item, next >= 0 || isFolder, sources))) return true;
             end = next;
         }
         return false;
@@ -154,7 +243,7 @@ public static class Selection
         static List<SelectionRule> Paths(IEnumerable<SelectionRule> rules) => rules.Where(r => !IsPattern(r.Path)).ToList();
         var oldPaths = Paths(before);
         var newPaths = Paths(now);
-        return newPaths.Any(r => r.Kind == RuleKind.Include && !IsIncluded(oldPaths, r.Path))
+        return newPaths.Any(r => r.Kind == RuleKind.Include && (!IsIncluded(oldPaths, r.Path) || !IsIncluded(before, r.Path, isFolder: true)))
             || oldPaths.Any(r => r.Kind != RuleKind.Include && IsIncluded(newPaths, r.Path) && IsIncluded(now, r.Path, isFolder: true))
             // A condensed pattern still leaves out what the longer one did; one without a selected folder left out nothing.
             || before.Where(r => IsPattern(r.Path) && (!IsAbsolute(r.Path) || Touches(r.Path, newPaths))).Any(old => !now.Any(r => r.Path.Equals(old.Path, Ignore) || r.Kind != RuleKind.Include && (Generalizes(r.Path, old.Path)
@@ -183,7 +272,7 @@ public static class Selection
         // "C:\x\" and "C:\x" are the same folder.
         var known = rules.Select(r => Normalize(r.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var rule in more)
-            if (known.Add(Normalize(rule.Path))) rules.Add(new SelectionRule { Path = rule.Path, Kind = rule.Kind });
+            if (known.Add(Normalize(rule.Path))) rules.Add(new SelectionRule { Path = rule.Path, Kind = rule.Kind, Forced = rule.Forced });
     }
 
     // ANCHOR COMBINE_LISTS: several selection lists in one job. What one list selects is backed up, even if another
@@ -220,6 +309,12 @@ public static class Selection
                 || kind != inherited && (kind != RuleKind.Skip || inherited is not null)) rules.Add(new SelectionRule { Path = path, Kind = kind });
         }
         Merge(rules, general);
+        // What was ticked against a pattern stays ticked against it.
+        foreach (var forced in groups.SelectMany(g => g).Where(r => r.Forced && r.Kind == RuleKind.Include))
+        {
+            rules.RemoveAll(r => r.Path.Equals(forced.Path, Ignore));
+            rules.Add(new SelectionRule { Path = forced.Path, Kind = RuleKind.Include, Forced = true });
+        }
 
         var reaching = new List<string>();
         foreach (var group in groups)
@@ -312,9 +407,9 @@ public static class Selection
     // ANCHOR SELECTION_FILE: a selection as plain text, one entry per line. Without a heading the lines are exclusions.
     public static string ToText(IReadOnlyCollection<SelectionRule> rules)
     {
-        var parts = rules.GroupBy(r => r.Kind).OrderBy(g => g.Key)
+        var parts = rules.GroupBy(r => r.Forced ? "Forced" : r.Kind.ToString()).OrderBy(g => g.Key == "Forced" ? 9 : (int)g.First().Kind)
             .Select(g => (g.Key, Lines: g.Select(r => r.Path).OrderBy(IsPattern).ThenBy(p => p, StringComparer.CurrentCultureIgnoreCase))).ToList();
-        if (parts is [(RuleKind.Exclude, var only)]) return string.Join("\r\n", only) + "\r\n";
+        if (parts is [("Exclude", var only)]) return string.Join("\r\n", only) + "\r\n";
         return string.Join("\r\n", parts.Select(p => $"[{p.Key}]\r\n{string.Join("\r\n", p.Lines)}\r\n"));
     }
 
@@ -332,10 +427,13 @@ public static class Selection
         rules = [];
         var all = new List<SelectionRule>();
         var kind = RuleKind.Exclude;
+        bool forced = false;
         foreach (string line in text.Split('\n').Select(l => l.Trim()))
         {
-            if (line.Length > 2 && line[0] == '[' && line[^1] == ']' && Enum.GetNames<RuleKind>().FirstOrDefault(n => n.Equals(line[1..^1], Ignore)) is { } name) { kind = Enum.Parse<RuleKind>(name); continue; }
+            if (line.Equals("[Forced]", Ignore)) { (kind, forced) = (RuleKind.Include, true); continue; }
+            if (line.Length > 2 && line[0] == '[' && line[^1] == ']' && Enum.GetNames<RuleKind>().FirstOrDefault(n => n.Equals(line[1..^1], Ignore)) is { } name) { (kind, forced) = (Enum.Parse<RuleKind>(name), false); continue; }
             if (!TryParse(line, kind, out var parsed)) return line;
+            foreach (var rule in parsed) rule.Forced = forced;
             all.AddRange(parsed);
         }
         Merge(rules, all);

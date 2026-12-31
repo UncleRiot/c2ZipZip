@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.5.0 (2026-12-31)
+- Beim Start werden Einstellungen, Kataloge und Protokolle automatisch in den Ordner der Einstellungssicherung kopiert: höchstens einmal am Tag, nur nach Änderungen, die letzten drei bleiben. Zurückholen wie bisher über das Wiederherstellen der Einstellungen.
+
+## 0.4.86 (2026-12-27)
+- Auswahllisten lassen sich mit einem Auftrag verknüpfen (Quellenauswahl, „Listen verknüpfen…“): Ihre Ausschlussmuster gelten dann so, wie die Liste aktuell ist.
+- Verknüpfte Muster lassen sich nur im Auftrag abschalten oder für alle aus der Liste entfernen; eigene Muster können per Rechtsklick in eine Liste übernommen werden.
+- Die Auswahldetails sind in Quellen, ausgeschlossene Ordner und Dateien sowie Ausschlussmuster gegliedert.
+
+## 0.4.85 (2026-12-27)
+- Klick auf ein rotes X aus einem Muster fragt jetzt: „Nur hier sichern“ oder „Muster entfernen“.
+- In den Auswahldetails steht eine Ausnahme eingerückt unter ihrem Muster. Wird das Muster gelöscht, verschwindet sie mit.
+
+## 0.4.84 (2026-12-27)
+- Der Strich für „teilweise ausgewählt“ ist orange.
+- Auftragsfenster und Quellenauswahl starten immer mit der Baumansicht.
+
+## 0.4.83 (2026-12-27)
+- Ein rotes X aus einem Ausschlussmuster lässt sich anklicken: Der Haken gilt als Ausnahme für diesen Ordner bzw. diese Datei und wird gesichert. Ein weiterer Klick nimmt die Ausnahme zurück.
+
+## 0.4.82 (2026-12-27)
+- Quellenauswahl und Auftragsübersicht zeigen jetzt auch, was Ausschlussmuster weglassen: rotes X statt Haken (Tooltip nennt das Muster), blauer Schrägstrich am Ordner darüber.
+
+## 0.4.81 (2026-12-27)
+- Neu je Auftrag (Optionen, Methode): geöffnete Dateien über eine Windows-Schattenkopie sichern (VSS), Standard aus. Windows fragt bei jedem Lauf nach Administratorrechten; klappt es nicht, sichert der Lauf wie bisher und das Protokoll nennt den Grund.
+
+## 0.4.80 (2026-12-27)
+- Neu in den Einstellungen: beim Minimieren bzw. Schließen in den Infobereich (Systray). Ein erneuter Start holt das Fenster zurück.
+- „Letzte 30 Tage“: eine Lücke vor jeder neuen Woche.
+- Pfeile im Kalender und in der Wochenansicht sehen gleich aus; nach einem Klick bleibt kein Rahmen mehr stehen.
+
+## 0.4.79 (2026-12-27)
+- „Jobs 7 Tage“: zusätzliche Ansicht „Letzte 30 Tage“ mit Balken, die die verfügbare Breite füllen. ◀▶ schaltet zwischen 7, 14 und 30 Tagen.
+
+## 0.4.78 (2026-12-27)
+- „Jobs 7 Tage“: Die Pfeile zum Umschalten waren in 0.4.77 abgeschnitten und sind jetzt sichtbar.
+
+## 0.4.77 (2026-12-27)
+- „Upload nicht bestätigt“ nennt jetzt den Grund, wenn die rcloneWinLE-Verbindung aus ist oder rcloneWinLE nicht antwortet.
+- Ist die Verbindung aus und wird in die Cloud gesichert, fragt die App beim Start und beim Speichern eines Auftrags, ob sie verbinden soll.
+- Läufe ohne neue Daten ändern den Upload-Stand eines Auftrags nicht mehr; es zählt der letzte Lauf, der etwas geschrieben hat.
+- „Jobs 7 Tage“: beide Pfeile sichtbar, kleiner und rechtsbündig; Kopftext „Letzte 14 Tage“.
+
+## 0.4.76 (2026-12-27)
+- Die App merkt sich die Ansicht: Hauptreiter, geöffneter Speicher, Reiter in den Fenstern, Teiler, Sortierung, aufgeklappte Aufträge und Größe/Lage der Fenster.
+- „Jobs 7 Tage“: Auftrag steht links, die Tage rechts; über die Pfeile im Spaltenkopf zwischen 7 Tagen und 2 Wochen umschaltbar.
+
+## 0.4.75 (2026-12-27)
+- Suchfeld dezenter: graue Lupe, kein Rahmen, nur ein dunkelgrauer Strich darunter (auch bei Fokus), je 2 Pixel Abstand oben und unten.
+- „Backup & Restore“: neuer Reiter „Jobs 7 Tage“ neben dem Kalender, je Auftrag eine Zeile mit den letzten sieben Tagen. Klick auf einen Tag zeigt unten die Läufe dieses Auftrags.
+- Auftragsfenster: Ordnernamen und Pfade stehen einzeilig und enden mit „…“.
+
+## 0.4.74 (2026-12-27)
+- Die Suche ist jetzt ein Feld direkt oben links über jeder Tabelle und durchsucht alle sichtbaren Spalten; das Aufklappfenster entfällt.
+- Alle Tabellen erlauben Mehrfachauswahl mit Strg und Umschalt.
+- Mehrere Verlaufseinträge samt Logs, Aufträge oder Speicher lassen sich gemeinsam löschen (eine Rückfrage). Befehle für einzelne Einträge sind dann ausgegraut.
+- Der Verlauf im Statusfenster hat dasselbe Kontextmenü wie die anderen Verlaufstabellen.
+
+## 0.4.73 (2026-12-27)
+- Jede Tabelle hat oben links ein Filter-/Suchsymbol: kleines Fenster mit Suchtext und Spaltenwahl. Solange gefiltert wird, steht der Suchtext neben dem Symbol.
+- Die Ansicht „Auftragsverlauf“ hat jetzt dasselbe Kontextmenü wie der Verlauf im Job Monitor (Log, Anpassen, Löschen), ebenso die Entf-Taste.
+- Verlaufstabellen im Hauptfenster: Enter öffnet den Eintrag.
+
 ## 0.4.72 (2026-12-26)
 - Upload nach einem Spiegel-Lauf: Verfolgt werden nur noch die in diesem Lauf geschriebenen Dateien, nicht mehr der ganze Spiegelordner. „lädt hoch“ endet damit früher, und das Spiegeln wird nicht mehr durch ständiges Einlesen des Ziels gebremst.
 

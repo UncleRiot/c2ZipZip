@@ -13,20 +13,42 @@ public partial class SelectionWindow : Window
     /// <param name="rules">Working copy; only taken over by the caller if the dialog returns true.</param>
     private readonly ProfileLibrary _profiles;
 
-    public SelectionWindow(List<SelectionRule> rules, ProfileLibrary profiles, string? at = null)
+    public SelectionWindow(List<SelectionRule> rules, ProfileLibrary profiles, string? at = null, ListLinks? links = null)
     {
         _rules = rules;
+        _links = links;
         _profiles = profiles;
         InitializeComponent();
+        WindowPlacement.Track(this, "Selection");
         Ui.Prepare(this);
+        LinkButton.Visibility = links is null ? Visibility.Collapsed : Visibility.Visible;
+        Resolve();
         _drives = DriveInfo.GetDrives()
             .Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable or DriveType.Network)
-            .Select(d => new SourceNode(_rules, d.Name, d.Name.TrimEnd('\\'), "IconDrive", true, true))
+            .Select(d => new SourceNode(() => _view, d.Name, d.Name.TrimEnd('\\'), "IconDrive", true, true) { Read = RefreshTree })
             .ToList();
         Tree.ItemsSource = _drives;
         Rules.Bind(_rules);
+        Rules.Use(profiles, links);
         Rules.Changed += RefreshTree;
         if (at is not null) Loaded += async (_, _) => await ShowFolderAsync(at);
+    }
+
+    private readonly ListLinks? _links;
+    // The own rules and the linked patterns, as the backup will see them.
+    private List<SelectionRule> _view = [];
+
+    private List<SelectionRule> Shared() => _links?.Shared(_profiles.Items, _rules) ?? [];
+
+    private void Resolve() => _view = [.. _rules, .. Shared()];
+
+    private void OnLink(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ProfilesWindow(_profiles, pick: true, linked: _links!.Linked) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        _links.Linked = dialog.Ticked.Select(p => p.Id).ToList();
+        Rules.Show();
+        RefreshTree();
     }
 
     /// <summary>The same window for a selection list: with a name, working on a copy.</summary>
@@ -96,7 +118,29 @@ public partial class SelectionWindow : Window
     // The same step as a click on the box, for every marked row.
     private void Toggle(IEnumerable<object?> items)
     {
-        foreach (var node in items.OfType<SourceNode>().Where(n => !n.IsMessage)) Selection.Cycle(_rules, node.FullPath);
+        // Where a pattern is in the way, the user says what is meant; asked once per pattern.
+        var answers = new Dictionary<string, bool?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var node in items.OfType<SourceNode>().Where(n => !n.IsMessage).ToList())
+        {
+            if (node.Pattern is null) { Selection.Cycle(_rules, node.FullPath, node.IsFolder, Shared()); Resolve(); continue; }
+            // Another pattern may be behind the removed one.
+            while (node.Pattern is { } pattern)
+            {
+                if (!answers.TryGetValue(pattern, out var onlyHere))
+                    answers[pattern] = onlyHere = MessageWindow.Choose(this, L.Text("AskPattern", node.Name, pattern), L.Text("PatternOnlyHere"), L.Text("PatternRemove"));
+                if (onlyHere == false)
+                {
+                    if (_rules.Any(r => r.Path.Equals(pattern, StringComparison.OrdinalIgnoreCase))) Selection.RemovePattern(_rules, pattern);
+                    else if (!LinkedPatterns.Remove(this, _profiles, _links!, pattern)) break;
+                    Selection.Settle(_rules, Shared());
+                    Resolve();
+                    continue;
+                }
+                if (onlyHere == true) Selection.Cycle(_rules, node.FullPath, node.IsFolder, Shared());
+                Resolve();
+                break;
+            }
+        }
         RefreshTree();
         Rules.Show();
     }
@@ -126,6 +170,7 @@ public partial class SelectionWindow : Window
 
     private void RefreshTree()
     {
+        Resolve();
         foreach (var drive in _drives) drive.Refresh();
     }
 

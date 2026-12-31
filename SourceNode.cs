@@ -9,15 +9,15 @@ namespace C2ZipZip;
 // computed from the job rules; the node itself stores no selection.
 public sealed class SourceNode : INotifyPropertyChanged
 {
-    private readonly List<SelectionRule> _rules;
+    private readonly Func<IReadOnlyCollection<SelectionRule>> _view;
     private readonly string _iconKey;
     private Task? _loading;
     private bool _expanded;
     private readonly bool _canExpand;
 
-    public SourceNode(List<SelectionRule> rules, string path, string name, string iconKey, bool isFolder, bool canExpand)
+    public SourceNode(Func<IReadOnlyCollection<SelectionRule>> view, string path, string name, string iconKey, bool isFolder, bool canExpand)
     {
-        _rules = rules;
+        _view = view;
         _iconKey = iconKey;
         FullPath = path;
         Name = name;
@@ -28,7 +28,7 @@ public sealed class SourceNode : INotifyPropertyChanged
 
     private SourceNode(string textKey)
     {
-        _rules = [];
+        _view = () => [];
         _iconKey = "IconFile";
         FullPath = "";
         Name = L.Text(textKey);
@@ -47,7 +47,25 @@ public sealed class SourceNode : INotifyPropertyChanged
     public string Type => L.Text(_iconKey == "IconDrive" ? "TypeDrive" : IsFolder ? "TypeFolder" : "TypeFile");
     public string Modified => Changed?.ToString("g") ?? "";
     public ImageSource Icon => (ImageSource)System.Windows.Application.Current.FindResource(_iconKey);
-    public NodeState State => IsMessage ? NodeState.Empty : Selection.State(_rules, FullPath);
+    public NodeState State
+    {
+        get
+        {
+            if (IsMessage) return NodeState.Empty;
+            var state = Selection.Shown(_view(), FullPath, IsFolder);
+            // A folder pattern that only shows deeper down is known once the folder has been read.
+            return state == NodeState.Checked && Items.Any(i => i.IsFolder && i.LeftOutByPattern) ? NodeState.Partial : state;
+        }
+    }
+
+    /// <summary>The pattern that leaves this out.</summary>
+    public string? Pattern => IsMessage ? null : Selection.ExcludedBy(_view(), FullPath, IsFolder);
+    public string? Tip => Pattern is { } pattern ? L.Text("ExcludedByPattern", pattern) : null;
+
+    private bool LeftOutByPattern => Pattern is not null || Items.Any(i => i.IsFolder && i.LeftOutByPattern);
+
+    /// <summary>A folder was read, which can change the boxes above it.</summary>
+    public Action? Read { get; init; }
 
     /// <summary>Folders shown in the tree.</summary>
     public ObservableCollection<SourceNode> Folders { get; } = [];
@@ -94,19 +112,22 @@ public sealed class SourceNode : INotifyPropertyChanged
             bool folder = entry is DirectoryInfo;
             // Junctions and links are shown but not followed.
             bool follow = folder && (entry.Attributes & FileAttributes.ReparsePoint) == 0;
-            var node = new SourceNode(_rules, entry.FullName, entry.Name, folder ? "IconFolder" : "IconFile", folder, follow)
+            var node = new SourceNode(_view, entry.FullName, entry.Name, folder ? "IconFolder" : "IconFile", folder, follow)
             {
                 Length = (entry as FileInfo)?.Length,
                 Changed = entry.LastWriteTime,
+                Read = Read,
             };
             Items.Add(node);
             if (folder) Folders.Add(node);
         }
+        Read?.Invoke();
     }
 
     public void Refresh()
     {
         PropertyChanged?.Invoke(this, new(nameof(State)));
+        PropertyChanged?.Invoke(this, new(nameof(Tip)));
         foreach (var item in Items) item.Refresh();
     }
 

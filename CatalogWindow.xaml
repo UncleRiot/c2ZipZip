@@ -25,30 +25,33 @@
                     </HierarchicalDataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>
-            <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitter}" />
-            <DataGrid x:Name="Contents" local:ColumnLayout.Key="Contents" Grid.Column="2" Style="{StaticResource Table}">
-                <DataGrid.RowStyle>
-                    <Style TargetType="DataGridRow" BasedOn="{StaticResource TableRow}">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding OnlyInTarget}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </DataGrid.RowStyle>
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="280" SortMemberPath="Name">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal">
-                                    <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,4,0" />
-                                    <TextBlock Text="{Binding Name}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="{local:Loc ColumnSize}" local:ColumnLayout.Id="ColumnSize" Width="90" Binding="{Binding Size}" SortMemberPath="Bytes" />
-                    <DataGridTextColumn Header="{local:Loc ColumnModified}" local:ColumnLayout.Id="ColumnModified" Width="150" Binding="{Binding ModifiedText}" SortMemberPath="Modified" />
-                </DataGrid.Columns>
-            </DataGrid>
+            <GridSplitter local:ViewState.Key="CatalogSplit" Grid.Column="1" Style="{StaticResource VerticalSplitter}" />
+            <DockPanel Grid.Column="2">
+                <local:TableFilter DockPanel.Dock="Top" Table="{Binding ElementName=Contents}" HorizontalAlignment="Left" />
+                <DataGrid x:Name="Contents" local:ColumnLayout.Key="Contents" Style="{StaticResource Table}">
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource TableRow}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding OnlyInTarget}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="280" SortMemberPath="Name">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,4,0" />
+                                        <TextBlock Text="{Binding Name}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="{local:Loc ColumnSize}" local:ColumnLayout.Id="ColumnSize" Width="90" Binding="{Binding Size}" SortMemberPath="Bytes" />
+                        <DataGridTextColumn Header="{local:Loc ColumnModified}" local:ColumnLayout.Id="ColumnModified" Width="150" Binding="{Binding ModifiedText}" SortMemberPath="Modified" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
         </Grid>
     </DockPanel>
 </Window>

@@ -28,7 +28,7 @@ public sealed class Stage
     public Compression Compression { get; set; } = Compression.Normal;
 }
 
-public sealed class JobDefinition
+public sealed partial class JobDefinition
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
@@ -42,6 +42,8 @@ public sealed class JobDefinition
     public int FullAfterDays { get; set; }
     public int FullAfterIncrementals { get; set; }
     public bool PreScan { get; set; } = true;
+    /// <summary>Read the sources from a shadow copy, see SHADOW_COPY.</summary>
+    public bool Shadow { get; set; }
     /// <summary>Instead of full and incremental backups: see MIRROR. Old versions have two independent limits,
     /// their age in days and their number per file; 0: no such limit.</summary>
     public bool Mirror { get; set; }
@@ -95,11 +97,14 @@ public sealed class DataStore(string? folder = null) : JsonStore<BackupData>("jo
     {
         var data = base.Load(out damagedCopy);
         foreach (var storage in data.Storages.Where(s => s.Path.Length > 0)) storage.Path = AppFolders.Resolve(storage.Path);
+        foreach (var job in data.Jobs) job.Resolve(data.Profiles);
         return data;
     }
 
     public override void Save(BackupData value)
     {
+        // Every change of a job or a list is saved, so this keeps the linked patterns current.
+        foreach (var job in value.Jobs) job.Resolve(value.Profiles);
         var copy = Clone(value);
         foreach (var storage in copy.Storages.Where(s => s.Path.Length > 0)) storage.Path = AppFolders.Shorten(storage.Path);
         base.Save(copy);

@@ -10,17 +10,18 @@ public partial class MainWindow
 {
     private readonly HashSet<Guid> _expanded = [];
 
-    private JobRow? SelectedJob => Jobs.SelectedItem as JobRow;
+    // What acts on one row only finds none while several are selected, see MULTI_SELECT.
+    private object? SingleJobRow => Jobs.SelectedItems.Count == 1 ? Jobs.SelectedItem : null;
+    private JobRow? SelectedJob => SingleJobRow as JobRow;
     private ProfileLibrary Profiles => new(_data.Profiles, _data.Jobs, SaveData);
 
     private void ShowProfiles() => new ProfilesWindow(Profiles, pick: false) { Owner = this }.ShowDialog();
-    private StorageRow? SelectedStorage => Storages.SelectedItem as StorageRow;
+    private StorageRow? SelectedStorage => Storages.SelectedItems.Count == 1 ? Storages.SelectedItem as StorageRow : null;
+    private List<StorageRow> SelectedStorages => Storages.SelectedItems.OfType<StorageRow>().ToList();
 
     private void ShowJobs()
     {
-        var selected = SelectedJob is { } row ? (row.Job.Id, row.Name) : default;
-        var selectedVerify = SelectedVerify?.Verify;
-        var selectedRestore = SelectedRestore?.Restore;
+        var selected = Jobs.SelectedItems.Cast<object>().Select(RowKey).ToHashSet();
         var rows = new List<Row>();
         rows.AddRange(_data.Restores.Select(r => new RestoreRow(r, _data.Storages.FirstOrDefault(s => s.Id == r.StorageId), _runner)));
         foreach (var job in _data.Jobs.OrderBy(j => j.Name, StringComparer.CurrentCultureIgnoreCase))
@@ -35,20 +36,31 @@ public partial class MainWindow
             if (expanded) rows.AddRange(_data.Verifies.Where(v => v.JobId == job.Id).Select(v => new VerifyRow(v, StateOf(v), storage, () => _live?.Verify == v ? _live : null)));
             if (expanded) rows.AddRange(uploads.Select(u => new UploadRow(u, storage, job.UploadTitle())));
         }
+        ViewState.Set("ExpandedJobs", string.Join(',', _expanded.Where(id => _data.Jobs.Any(j => j.Id == id)).Order()));
         Jobs.ItemsSource = rows;
-        Jobs.SelectedItem = selectedRestore is not null ? rows.OfType<RestoreRow>().FirstOrDefault(r => r.Restore == selectedRestore) : selectedVerify is null ? rows.OfType<JobRow>().FirstOrDefault(r => (r.Job.Id, r.Name) == selected)
-            : rows.OfType<VerifyRow>().FirstOrDefault(r => r.Verify == selectedVerify);
+        foreach (var shown in rows.Where(r => selected.Contains(RowKey(r)))) Jobs.SelectedItems.Add(shown);
+        ShowWeek();
         NoJobsHint.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         JobsTitle.Text = Ui.JobsTitle(_data.Jobs.Count + _data.Restores.Count);
         RefreshCommands();
     }
 
+    // The same line after the list has been built anew.
+    private static object RowKey(object row) => row switch
+    {
+        RestoreRow r => r.Restore,
+        VerifyRow v => v.Verify,
+        JobRow j => (j.Job.Id, j.Name),
+        UploadRow u => u.Task,
+        _ => row,
+    };
+
     private void ShowStorages()
     {
-        var selected = SelectedStorage?.Target.Id;
+        var selected = SelectedStorages.Select(r => r.Target.Id).ToHashSet();
         var rows = _data.Storages.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).Select(s => new StorageRow(s, _runner)).ToList();
         Storages.ItemsSource = rows;
-        Storages.SelectedItem = rows.FirstOrDefault(r => r.Target.Id == selected);
+        foreach (var shown in rows.Where(r => selected.Contains(r.Target.Id))) Storages.SelectedItems.Add(shown);
         NoStorageHint.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         RefreshCommands();
         foreach (var row in rows) _ = CheckAsync(row);
@@ -92,6 +104,7 @@ public partial class MainWindow
         _expanded.Add(dialog.Job.Id);
         SaveData();
         ShowJobs();
+        OfferRclone([dialog.Job]);
     }
 
     private void EditJob()
@@ -105,6 +118,7 @@ public partial class MainWindow
         ApplyVerify(dialog.Job.Id, dialog.VerifyName, dialog.VerifyFull, dialog.VerifyIncremental, dialog.VerifyDisk);
         SaveData();
         ShowJobs();
+        OfferRclone([dialog.Job]);
     }
 
     // Everything of the job is taken over; as a new job it starts its own folder and history.
@@ -122,10 +136,45 @@ public partial class MainWindow
         ApplyVerify(dialog.Job.Id, dialog.VerifyName, dialog.VerifyFull, dialog.VerifyIncremental, dialog.VerifyDisk);
         SaveData();
         ShowJobs();
+        OfferRclone([dialog.Job]);
+    }
+
+    private bool CanDelete => Jobs.SelectedItems.Count > 1 ? Deletable() is { Count: > 0 } : CanChange;
+
+    // Of several rows everything that is not running right now.
+    private List<(string Name, Action Delete)> Deletable()
+    {
+        var rows = Jobs.SelectedItems.Cast<object>().ToList();
+        var list = new List<(string Name, Action Delete)>();
+        foreach (var job in rows.OfType<JobRow>().Select(r => r.Job).Distinct().Where(j => !_runner.IsActive(j.Id)))
+            list.Add((job.Name, () =>
+            {
+                _data.Jobs.Remove(job);
+                foreach (var verify in _data.Verifies.Where(v => v.JobId == job.Id).ToList()) RemoveVerify(verify);
+            }));
+        foreach (var verify in rows.OfType<VerifyRow>().Select(r => r.Verify).Where(v => _live?.Verify != v))
+            list.Add((verify.Name, () => RemoveVerify(verify)));
+        foreach (var restore in rows.OfType<RestoreRow>().Select(r => r.Restore).Where(r => !_runner.IsActive(r.Id)))
+            list.Add((restore.Name, () => _data.Restores.Remove(restore)));
+        foreach (var upload in rows.OfType<UploadRow>().Where(u => !u.Task.Running))
+            list.Add(($"{upload.Name} ({upload.Task.JobName})", () => DropUpload(upload.Task)));
+        return list;
+    }
+
+    private void DeleteJobs()
+    {
+        var list = Deletable();
+        if (list.Count == 0 || !Ui.Confirm(this, L.Text("ConfirmDeleteMany", string.Join('\n', list.Select(e => e.Name))))) return;
+        foreach (var entry in list) entry.Delete();
+        SaveData();
+        SaveUploads();
+        ShowJobs();
+        ShowHistory();
     }
 
     private void DeleteJob()
     {
+        if (Jobs.SelectedItems.Count > 1) { DeleteJobs(); return; }
         if (SelectedRestore is { } restore) { DeleteRestore(restore.Restore); return; }
         if (SelectedVerify is { } check) { DeleteVerify(check.Verify); return; }
         if (SelectedJob is not { } row || !Ui.Confirm(this, L.Text("ConfirmDeleteJob", row.Job.Name))) return;
@@ -180,12 +229,15 @@ public partial class MainWindow
 
     private void RemoveStorage()
     {
-        if (SelectedStorage is not { } row) return;
-        var users = _data.Jobs.Where(j => j.StorageId == row.Target.Id).Select(j => j.Name)
-            .Concat(_data.Restores.Where(r => r.StorageId == row.Target.Id).Select(r => r.Name)).ToList();
+        var chosen = SelectedStorages;
+        if (chosen.Count == 0) return;
+        var ids = chosen.Select(r => r.Target.Id).ToHashSet();
+        var users = _data.Jobs.Where(j => j.StorageId is { } used && ids.Contains(used)).Select(j => j.Name)
+            .Concat(_data.Restores.Where(r => r.StorageId is { } storage && ids.Contains(storage)).Select(r => r.Name)).ToList();
         if (users.Count > 0) { Ui.Warn(this, L.Text("StorageInUse", string.Join('\n', users))); return; }
-        if (!Ui.Confirm(this, L.Text("ConfirmRemoveStorage", row.Name))) return;
-        _data.Storages.Remove(row.Target);
+        if (!Ui.Confirm(this, chosen.Count == 1 ? L.Text("ConfirmRemoveStorage", chosen[0].Name)
+            : L.Text("ConfirmRemoveStorages", string.Join('\n', chosen.Select(r => r.Name))))) return;
+        foreach (var row in chosen) _data.Storages.Remove(row.Target);
         SaveData();
         ShowStorages();
         ShowHistory();
@@ -222,8 +274,8 @@ public partial class MainWindow
 
     private void OnJobsKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Delete && Jobs.SelectedItem is UploadRow upload) RemoveUpload(upload.Task);
-        else if (e.Key == Key.Delete && CanChange) DeleteJob();
+        if (e.Key == Key.Delete && SingleJobRow is UploadRow upload) RemoveUpload(upload.Task);
+        else if (e.Key == Key.Delete && CanDelete) DeleteJob();
         else if (e.Key == Key.Enter && Jobs.SelectedItem is UploadRow shown) { ShowUpload(shown.Task); e.Handled = true; }
     }
     private void OnStoragesKey(object sender, KeyEventArgs e)

@@ -13,6 +13,10 @@ public sealed class AppSettings
     public Dictionary<string, List<ColumnState>> Tables { get; set; } = [];
     /// <summary>Size and position of windows that remember them.</summary>
     public Dictionary<string, WindowBounds> Windows { get; set; } = [];
+    /// <summary>Which tab, view and size was chosen last, see VIEW_STATE.</summary>
+    public Dictionary<string, string> Views { get; set; } = [];
+    public bool MinimizeToTray { get; set; }
+    public bool CloseToTray { get; set; }
     /// <summary>Show the upload status that rcloneWinLE sends.</summary>
     public bool ConnectRclone { get; set; }
     /// <summary>A job is shown red when its last backup is older than this; 0 switches it off.</summary>
@@ -45,6 +49,8 @@ public sealed class ColumnState
     public int Index { get; set; }
     public bool Visible { get; set; } = true;
     public double? Width { get; set; }
+    /// <summary>"Ascending" or "Descending" if the table is sorted by this column.</summary>
+    public string? Sort { get; set; }
 }
 
 public sealed class SettingsStore(string? folder = null) : JsonStore<AppSettings>("settings.json", folder);

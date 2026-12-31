@@ -26,6 +26,8 @@ public partial class SettingsWindow : Window
         SchemeBox.Text = settings.NameScheme;
         SeparatorBox.Text = settings.FolderSeparator;
         RcloneBox.IsChecked = settings.ConnectRclone;
+        MinimizeTrayBox.IsChecked = settings.MinimizeToTray;
+        CloseTrayBox.IsChecked = settings.CloseToTray;
         StorageWaitBox.Text = settings.StorageWaitMinutes.ToString();
         ContinueBox.IsChecked = settings.ContinueBackups;
         StagingBox.IsChecked = settings.Staging;
@@ -90,6 +92,8 @@ public partial class SettingsWindow : Window
         if (!int.TryParse(StorageWaitBox.Text.Trim(), out int wait) || wait is < 0 or > 1440) { Ui.Warn(this, L.Text("ErrorStorageWait")); return; }
         if (!int.TryParse(LogDaysBox.Text.Trim(), out int logDays) || logDays < 0) { Ui.Warn(this, L.Text("ErrorLogDays")); return; }
         _settings.LogDays = logDays;
+        _settings.MinimizeToTray = MinimizeTrayBox.IsChecked == true;
+        _settings.CloseToTray = CloseTrayBox.IsChecked == true;
         _settings.KeepNewest = KeepNewestBox.IsChecked == true;
         _settings.StorageWaitMinutes = wait;
         _settings.ContinueBackups = ContinueBox.IsChecked == true;

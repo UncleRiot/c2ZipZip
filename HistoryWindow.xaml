@@ -6,6 +6,7 @@
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <DockPanel>
         <Button DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="12" Style="{StaticResource DialogButton}" Content="{local:Loc Close}" IsCancel="True" Click="OnClose" />
+        <local:TableFilter DockPanel.Dock="Top" Table="{Binding ElementName=Entries}" HorizontalAlignment="Left" Margin="6,0" />
         <local:HistoryGrid x:Name="Entries" local:ColumnLayout.Key="JobHistory" MouseDoubleClick="OnDoubleClick" PreviewKeyDown="OnKey" />
     </DockPanel>
 </Window>

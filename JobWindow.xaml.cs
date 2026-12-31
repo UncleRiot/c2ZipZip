@@ -39,6 +39,7 @@ public partial class JobWindow : Window
         _profiles = profiles;
         _info = info;
         InitializeComponent();
+        WindowPlacement.Track(this, "Job");
         Ui.Prepare(this);
         VerifyCheck.IsChecked = verifyName is not null;
         VerifyBox.IsEnabled = verifyName is not null;
@@ -121,12 +122,12 @@ public partial class JobWindow : Window
         DetailList.Children.Clear();
         foreach (var kind in Enum.GetValues<RuleKind>())
         {
-            var rules = Job.Rules.Where(r => r.Kind == kind)
+            var rules = Job.EffectiveRules.Where(r => r.Kind == kind)
                 .OrderBy(r => Selection.IsPattern(r.Path)).ThenBy(r => r.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
             if (rules.Count == 0) continue;
             DetailList.Children.Add(Header(L.Text("Rule" + kind), null));
             foreach (var rule in rules)
-                DetailList.Children.Add(Row(rule.Path, Selection.IsPattern(rule.Path) ? null
+                DetailList.Children.Add(Row(path: true, text: rule.Path, icon: Selection.IsPattern(rule.Path) ? null
                     : Path.GetPathRoot(rule.Path) == rule.Path ? "IconDrive" : File.Exists(rule.Path) ? "IconFile" : "IconFolder"));
         }
         if (DetailList.Children.Count == 0) DetailList.Children.Add(new TextBlock { Text = L.Text("NothingSelected"), TextWrapping = TextWrapping.Wrap });
@@ -144,10 +145,11 @@ public partial class JobWindow : Window
 
     private void ShowSources()
     {
+        Job.Resolve(_profiles.Items);
         ShowDetails();
-        SourceTree.ItemsSource = SelectionOverview.Build(Job.Rules).Select(ToRow).ToList();
+        SourceTree.ItemsSource = SelectionOverview.Build(Job.EffectiveRules).Select(ToRow).ToList();
         NothingNote.Visibility = Selection.Sources(Job.Rules).Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        int patterns = Job.Rules.Count(r => r.Kind != RuleKind.Include && Selection.IsPattern(r.Path));
+        int patterns = Job.EffectiveRules.Count(r => r.Kind != RuleKind.Include && Selection.IsPattern(r.Path));
         PatternNote.Text = patterns == 0 ? "" : L.Text("ExcludePatterns", patterns);
     }
 
@@ -165,7 +167,7 @@ public partial class JobWindow : Window
         };
     }
 
-    // The tree rows are as wide as their content, so a name has to be told where it must wrap:
+    // The tree rows are as wide as their content, so a name has to be told where it must end:
     // before the vertical scroll bar.
     private void OnSourceNameLoaded(object sender, RoutedEventArgs e) => Fit((TextBlock)sender);
 
@@ -245,11 +247,12 @@ public partial class JobWindow : Window
         return new Border { Style = (Style)FindResource("SectionHeader"), Child = row };
     }
 
-    private DockPanel Row(string text, string? icon)
+    private DockPanel Row(string text, string? icon, bool path = false)
     {
         var row = new DockPanel { Margin = new Thickness(6, 3, 6, 3) };
         if (icon is not null) row.Children.Add(new Image { Source = (ImageSource)FindResource(icon), Width = 16, Height = 16, Margin = new Thickness(0, 0, 6, 0) });
-        row.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
+        // A path stays on one line and ends with "…" where the window ends.
+        row.Children.Add(path ? new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = text } : new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap });
         return row;
     }
 
@@ -260,8 +263,9 @@ public partial class JobWindow : Window
     private void EditSources(string? at)
     {
         var rules = JsonStore<JobDefinition>.Clone(Job).Rules;
-        if (new SelectionWindow(rules, _profiles, at) { Owner = this }.ShowDialog() != true) return;
-        Job.Rules = rules;
+        var links = Job.Lists.Copy();
+        if (new SelectionWindow(rules, _profiles, at, links) { Owner = this }.ShowDialog() != true) return;
+        (Job.Rules, Job.Lists) = (rules, links);
         ShowSources();
     }
 

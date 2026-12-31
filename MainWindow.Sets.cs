@@ -28,6 +28,7 @@ public partial class MainWindow
     private void OpenSets(StorageTarget? storage)
     {
         _openStorage = storage?.Id;
+        ViewState.Set("OpenStorage", storage?.Id.ToString() ?? "");
         AllStorageView.Visibility = storage is null ? Visibility.Visible : Visibility.Collapsed;
         SetsView.Visibility = storage is null ? Visibility.Collapsed : Visibility.Visible;
         ShowSets();

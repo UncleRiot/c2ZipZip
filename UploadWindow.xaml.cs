@@ -16,6 +16,7 @@ public partial class UploadWindow : Window
     {
         _task = task;
         InitializeComponent();
+        WindowPlacement.Track(this, "Upload");
         Ui.Prepare(this);
         Title = Header.Text = task.Name.Length > 0 ? task.Name : JobDefinition.AutoUploadName(task.JobName);
         Refresh();

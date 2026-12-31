@@ -47,24 +47,27 @@
                         </TreeView.ItemTemplate>
                     </TreeView>
                     <TextBlock x:Name="NoSetsHint" Grid.ColumnSpan="3" Style="{StaticResource EmptyHint}" Text="{local:Loc RestoreNoSets}" Visibility="Collapsed" />
-                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitter}" />
-                    <DataGrid x:Name="Contents" local:ColumnLayout.Key="RestoreItems" Grid.Column="2" Style="{StaticResource Table}" PreviewKeyDown="OnContentsKey">
-                        <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="290" SortMemberPath="Name">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Style="{StaticResource StateBox}" Click="OnStateClick" Visibility="{Binding BoxVisibility}" AutomationProperties.Name="{Binding Name}" />
-                                            <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,4,0" />
-                                            <TextBlock Text="{Binding Name}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="{local:Loc ColumnSize}" local:ColumnLayout.Id="ColumnSize" Width="80" Binding="{Binding Size}" SortMemberPath="Length" />
-                            <DataGridTextColumn Header="{local:Loc ColumnModified}" local:ColumnLayout.Id="ColumnModified" Width="130" Binding="{Binding Modified}" SortMemberPath="Changed" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <GridSplitter local:ViewState.Key="RestoreSplit" Grid.Column="1" Style="{StaticResource VerticalSplitter}" />
+                    <DockPanel Grid.Column="2">
+                        <local:TableFilter DockPanel.Dock="Top" Table="{Binding ElementName=Contents}" HorizontalAlignment="Left" />
+                        <DataGrid x:Name="Contents" local:ColumnLayout.Key="RestoreItems" Style="{StaticResource Table}" PreviewKeyDown="OnContentsKey">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="290" SortMemberPath="Name">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Style="{StaticResource StateBox}" Click="OnStateClick" Visibility="{Binding BoxVisibility}" AutomationProperties.Name="{Binding Name}" />
+                                                <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,4,0" />
+                                                <TextBlock Text="{Binding Name}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{local:Loc ColumnSize}" local:ColumnLayout.Id="ColumnSize" Width="80" Binding="{Binding Size}" SortMemberPath="Length" />
+                                <DataGridTextColumn Header="{local:Loc ColumnModified}" local:ColumnLayout.Id="ColumnModified" Width="130" Binding="{Binding Modified}" SortMemberPath="Changed" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
                 </Grid>
             </DockPanel>
 

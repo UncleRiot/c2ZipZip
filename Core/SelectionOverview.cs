@@ -14,7 +14,7 @@ public static class SelectionOverview
         public RuleKind? Rule;
     }
 
-    public static List<OverviewNode> Build(IReadOnlyCollection<SelectionRule> rules)
+    public static List<OverviewNode> Build(IReadOnlyCollection<SelectionRule> rules, Func<string, bool, bool>? exists = null)
     {
         var top = new Folder();
         foreach (var rule in rules.Where(r => !Selection.IsPattern(r.Path)))
@@ -27,7 +27,7 @@ public static class SelectionOverview
             }
             folder.Rule = rule.Kind;
         }
-        return Nodes(top, rules);
+        return Nodes(top, rules, exists);
     }
 
     // "D:\a\b" -> "D:", "a", "b"; a share "\\server\name" is one step.
@@ -44,7 +44,7 @@ public static class SelectionOverview
         }
     }
 
-    private static List<OverviewNode> Nodes(Folder parent, IReadOnlyCollection<SelectionRule> rules)
+    private static List<OverviewNode> Nodes(Folder parent, IReadOnlyCollection<SelectionRule> rules, Func<string, bool, bool>? exists)
     {
         var nodes = new List<OverviewNode>();
         foreach (var (name, start) in parent.Folders)
@@ -57,9 +57,14 @@ public static class SelectionOverview
                 label += '\\' + below;
                 folder = next;
             }
-            var children = Nodes(folder, rules);
+            var children = Nodes(folder, rules, exists);
             bool open = children.Any(c => c.Open || c.State == NodeState.Checked);
-            nodes.Add(new(label, folder.Path, Selection.State(rules, folder.Path), open, children));
+            var state = Selection.Shown(rules, folder.Path, true, exists);
+            // What a pattern leaves out below a selected folder gets its own line.
+            if (folder.Rule == RuleKind.Include)
+                foreach (var hit in Selection.PatternHits(rules, folder.Path, exists))
+                    children.Add(new(hit[(folder.Path.TrimEnd('\\').Length + 1)..], hit, NodeState.Excluded, false, []));
+            nodes.Add(new(label, folder.Path, state, open, children));
         }
         return nodes;
     }

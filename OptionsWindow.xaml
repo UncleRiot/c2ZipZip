@@ -81,6 +81,8 @@
                             <Label Content="{local:Loc MethodLabel}" Target="{Binding ElementName=Method}" />
                             <ComboBox x:Name="Method" DisplayMemberPath="DisplayName" SelectedValuePath="Code" SelectionChanged="OnMethodChanged" />
                             <CheckBox x:Name="PreScanBox" Content="{local:Loc PreScan}" Margin="0,8,0,0" />
+                            <CheckBox x:Name="ShadowBox" Content="{local:Loc ShadowCopy}" Margin="0,8,0,0" />
+                            <TextBlock Text="{local:Loc ShadowCopyHint}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource TextMutedBrush}" />
                         </StackPanel>
                     </Border>
                     <Border x:Name="MirrorCard" Style="{StaticResource Card}">

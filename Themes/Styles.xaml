@@ -293,7 +293,8 @@
         <Setter Property="CanUserAddRows" Value="False" />
         <Setter Property="CanUserDeleteRows" Value="False" />
         <Setter Property="CanUserResizeRows" Value="False" />
-        <Setter Property="SelectionMode" Value="Single" />
+        <!-- ANCHOR MULTI_SELECT: every table takes several rows with Ctrl and Shift. -->
+        <Setter Property="SelectionMode" Value="Extended" />
         <Setter Property="SelectionUnit" Value="FullRow" />
         <Setter Property="HeadersVisibility" Value="Column" />
         <Setter Property="GridLinesVisibility" Value="None" />
@@ -329,6 +330,121 @@
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="Margin" Value="0,0,0,10" />
     </Style>
+    <!-- ANCHOR SEARCH_BOX: no frame, only a dark grey line below, also with the focus. -->
+    <Style x:Key="SearchBox" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border Background="Transparent" BorderBrush="{DynamicResource RibbonLineBrush}" BorderThickness="0,0,0,1">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ANCHOR ARROWS: every arrow that turns a view looks the same. The frame of the focus shows for the
+         keyboard only, so a click leaves nothing behind. -->
+    <Style x:Key="ArrowButton" TargetType="Button">
+        <Setter Property="Padding" Value="1,2" />
+        <Setter Property="FocusVisualStyle">
+            <Setter.Value>
+                <Style TargetType="Control">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate>
+                                <Rectangle Stroke="{DynamicResource HoverBorderBrush}" StrokeThickness="1" RadiusX="2" RadiusY="2" />
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Back" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="2" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBrush}" />
+                            <Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource HoverBorderBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ArrowLeft" TargetType="Path">
+        <Setter Property="Data" Value="M5,0 L0,4 5,8 Z" />
+        <Setter Property="Fill" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style x:Key="ArrowRight" TargetType="Path">
+        <Setter Property="Data" Value="M0,0 L5,4 0,8 Z" />
+        <Setter Property="Fill" Value="{DynamicResource TextBrush}" />
+    </Style>
+
+    <!-- ANCHOR WEEK_DAY: one day of a job in the week view, filled like the bars of the calendar. -->
+    <Style x:Key="WeekDay" TargetType="Button">
+        <Setter Property="Width" Value="18" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Margin" Value="1,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Back" Background="Transparent" BorderBrush="{DynamicResource RibbonLineBrush}" BorderThickness="1">
+                        <Border x:Name="Fill" Margin="1" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Tone}" Value="SuccessBrush"><Setter TargetName="Fill" Property="Background" Value="{DynamicResource SuccessBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Tone}" Value="WarningBrush"><Setter TargetName="Fill" Property="Background" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Tone}" Value="ErrorBrush"><Setter TargetName="Fill" Property="Background" Value="{DynamicResource ErrorBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding IsToday}" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource RowSelectedBrush}" /></DataTrigger>
+                        <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource HoverBorderBrush}" /></DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource HoverBorderBrush}" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource HoverBorderBrush}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <!-- 30 days: bars without a frame, as wide as the column allows. -->
+            <DataTrigger Binding="{Binding Bar}" Value="True">
+                <Setter Property="Width" Value="Auto" />
+                <Setter Property="Height" Value="18" />
+                <Setter Property="Margin" Value="0,0,2,0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Back" Background="{DynamicResource RibbonLineBrush}" BorderBrush="Transparent" BorderThickness="1">
+                                <Border x:Name="Fill" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Tone}" Value="SuccessBrush"><Setter TargetName="Fill" Property="Background" Value="{DynamicResource SuccessBrush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Tone}" Value="WarningBrush"><Setter TargetName="Fill" Property="Background" Value="{DynamicResource WarningBrush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Tone}" Value="ErrorBrush"><Setter TargetName="Fill" Property="Background" Value="{DynamicResource ErrorBrush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding IsToday}" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource RowSelectedBrush}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource HoverBorderBrush}" /></DataTrigger>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource HoverBorderBrush}" /></Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Back" Property="BorderBrush" Value="{DynamicResource HoverBorderBrush}" /></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </DataTrigger>
+            <!-- Two weeks in the room of one. -->
+            <DataTrigger Binding="{Binding Narrow}" Value="True">
+                <Setter Property="Width" Value="9" />
+                <Setter Property="Margin" Value="0,0,1,0" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="SectionHeader" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource HeaderBgBrush}" />
         <Setter Property="Padding" Value="6,4" />
@@ -348,7 +464,7 @@
                         <Grid>
                             <Path x:Name="Tick" Data="M2,6 L5,9 11,2" Stroke="{DynamicResource HoverBorderBrush}" StrokeThickness="2.2" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             <Path x:Name="Cross" Data="M0,0 L8,8 M8,0 L0,8" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2.2" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Path x:Name="Slash" Data="M0,10 L10,0" Stroke="{DynamicResource HoverBorderBrush}" StrokeThickness="2.2" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Path x:Name="Slash" Data="M0,10 L10,0" Stroke="{DynamicResource WarningBrush}" StrokeThickness="2.2" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>

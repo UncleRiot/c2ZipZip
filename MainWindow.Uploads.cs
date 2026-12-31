@@ -20,7 +20,25 @@ public partial class MainWindow
         // A backup that was running when the program ended writes no more.
         foreach (var task in _uploads.Where(u => u.Running)) { task.Running = false; task.Written = DateTimeOffset.Now; }
         _runner.Finished += OnRunFinished;
+        // At the start only until it is declined once; saving a cloud job asks again.
+        ContentRendered += (_, _) =>
+        {
+            if (ViewState.Get("RcloneOffer") != "declined" && !OfferRclone(_data.Jobs)) ViewState.Set("RcloneOffer", "declined");
+        };
         Closing += (_, _) => SaveUploads();
+    }
+
+    // ANCHOR RCLONE_OFFER: a cloud job without the connection can never be confirmed, so the app says so.
+    // False if the user was asked and declined.
+    private bool OfferRclone(IEnumerable<JobDefinition> jobs)
+    {
+        if (_settings.ConnectRclone || !jobs.Any(j => _data.Storages.FirstOrDefault(s => s.Id == j.StorageId) is { } storage && IsCloud(storage))) return true;
+        if (!Ui.Confirm(this, L.Text("ConfirmConnectRclone"))) return false;
+        _settings.ConnectRclone = _rclone.Enabled = true;
+        try { _store.Save(_settings); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Ui.Warn(this, L.Text("SettingsSaveFailed", ex.Message)); }
+        ShowJobs();
+        return true;
     }
 
     // Only a drive of rcloneWinLE: it says so itself, or the storage is marked as cloud.
@@ -119,7 +137,7 @@ public partial class MainWindow
     // The open uploads the selected row speaks for; one that is still being written ends with its backup.
     private List<UploadTask> OpenUploads()
     {
-        var chosen = Jobs.SelectedItem switch
+        var chosen = SingleJobRow switch
         {
             UploadRow row => [row.Task],
             JobRow { IsParent: true } job => _uploads.Where(u => u.JobId == job.Job.Id),
@@ -145,11 +163,16 @@ public partial class MainWindow
         ShowHistory();
     }
 
-    private void RemoveUpload(UploadTask task)
+    private void DropUpload(UploadTask task)
     {
-        if (task.Running || !Ui.Confirm(this, L.Text("ConfirmRemoveUpload", task.JobName))) return;
         _uploads.Remove(task);
         if (_uploadWindows.TryGetValue(task.Id, out var window)) window.Close();
+    }
+
+    private void RemoveUpload(UploadTask task, System.Windows.Window? owner = null)
+    {
+        if (task.Running || !Ui.Confirm(owner ?? this, L.Text("ConfirmRemoveUpload", task.JobName))) return;
+        DropUpload(task);
         SaveUploads();
         ShowJobs();
         ShowHistory();

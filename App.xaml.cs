@@ -9,6 +9,20 @@ public partial class App : Application
     {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        // The elevated instance for shadow copies does nothing else, see SHADOW_COPY.
+        if (e.Args is [ShadowSession.Argument, ..])
+        {
+            ShadowSession.RunHelper(e.Args);
+            Shutdown();
+            return;
+        }
+        // Waiting in the tray: show that window instead of starting a second program, see TRAY.
+        if (EventWaitHandle.TryOpenExisting(C2ZipZip.MainWindow.WakeName, out var running))
+        {
+            using (running) running.Set();
+            Shutdown();
+            return;
+        }
         AppFolders folders;
         try
         {
@@ -23,6 +37,10 @@ public partial class App : Application
             Shutdown(1);
             return;
         }
+        // Before anything is read or runs, see AUTO_BACKUP.
+        string? copyFailed = null;
+        try { SettingsArchive.AutoExport(folders, DateTime.Now); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { copyFailed = ex.Message; }
         string settingsFolder = AppFolders.Resolve(folders.Settings);
         var store = new SettingsStore(settingsFolder);
         AppSettings settings;
@@ -61,9 +79,11 @@ public partial class App : Application
         };
         ColumnLayout.Use(settings, saveLayout);
         WindowPlacement.Use(settings, saveLayout);
+        ViewState.Use(settings, saveLayout);
         MainWindow = new MainWindow(store, settings, folders, dataStore, data, runner);
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         MainWindow.Show();
+        if (copyFailed is not null) Ui.Warn(MainWindow, L.Text("AutoBackupFailed", copyFailed));
         if (damagedData is not null) Ui.Warn(MainWindow, L.Text("DataDamaged", damagedData));
         if (damaged is not null)
             Ui.Warn(MainWindow, L.Text("SettingsDamaged", damaged));

@@ -12,6 +12,7 @@ public partial class IgnoreWindow : Window
     {
         _job = job;
         InitializeComponent();
+        WindowPlacement.Track(this, "Ignore");
         Ui.Prepare(this);
         Intro.Text = L.Text("IgnoreIntro", job.Name);
         List.ItemsSource = warnings.Select(w => w.Path).Order(StringComparer.CurrentCultureIgnoreCase).ToList();

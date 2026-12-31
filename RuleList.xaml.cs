@@ -10,10 +10,19 @@ namespace C2ZipZip;
 public partial class RuleList : UserControl
 {
     private List<SelectionRule> _rules = [];
+    private ProfileLibrary? _library;
+    private ListLinks? _links;
 
     private bool _pathsOnly;
 
-    public RuleList() => InitializeComponent();
+    // A line of a linked list; Off: this job does not use it.
+    private sealed record Linked(SelectionProfile List, SelectionRule Rule, bool Off);
+
+    public RuleList()
+    {
+        InitializeComponent();
+        List.ContextMenu.Opened += (_, _) => FillListMenu();
+    }
 
     /// <summary>A plain list of paths and patterns: nothing to include or exclude.</summary>
     public void PathsOnly()
@@ -21,6 +30,7 @@ public partial class RuleList : UserControl
         _pathsOnly = true;
         Hint.Text = L.Text("PasteHintIgnore");
         ListButtons.Visibility = Visibility.Collapsed;
+        ToList.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>A selection list, not the selection of a job.</summary>
@@ -38,17 +48,62 @@ public partial class RuleList : UserControl
         Show();
     }
 
+    /// <summary>The selection lists; with links also the patterns that come from them.</summary>
+    public void Use(ProfileLibrary library, ListLinks? links)
+    {
+        (_library, _links) = (library, links);
+        ToList.Visibility = Visibility.Visible;
+        Show();
+    }
+
+    private IReadOnlyList<SelectionRule> Effective =>
+        _links is null ? _rules : [.. _rules, .. _links.Shared(_library!.Items, _rules)];
+
     public void Show()
     {
         // Only what is shown can be marked, so deleting never touches hidden entries.
         string filter = FilterBox.Text.Trim();
-        var shown = _rules
-            .OrderBy(r => Selection.IsPattern(r.Path)).ThenBy(r => r.Path, StringComparer.CurrentCultureIgnoreCase)
-            .Select(r => new ListBoxItem { Content = _pathsOnly ? r.Path : $"{L.Text("Rule" + r.Kind)}: {r.Path}", Tag = r })
-            .Where(i => ((string)i.Content).Contains(filter, StringComparison.CurrentCultureIgnoreCase))
-            .ToList();
-        List.ItemsSource = shown;
-        Count.Text = filter.Length == 0 ? L.Text("EntryCount", _rules.Count) : L.Text("EntryCountFiltered", shown.Count, _rules.Count);
+        var all = Effective;
+        // An exception stands below the pattern it is one from, so the two do not look like a contradiction.
+        var exceptions = _rules.Where(r => r.Forced)
+            .Select(r => (Rule: r, Pattern: Selection.ExceptionFrom(all, r))).Where(e => e.Pattern is not null)
+            .ToLookup(e => e.Pattern!, e => e.Rule, StringComparer.OrdinalIgnoreCase);
+        var below = exceptions.SelectMany(g => g).ToHashSet();
+        var lines = new List<(int Group, string Text, object Tag)>();
+
+        void Add(int group, SelectionRule rule, string text, object tag)
+        {
+            lines.Add((group, text, tag));
+            if (group != 2) return;
+            foreach (var exception in exceptions[rule.Path].OrderBy(e => e.Path, StringComparer.CurrentCultureIgnoreCase))
+                lines.Add((group, $"      ↳ {L.Text("RuleException")}: {exception.Path}", exception));
+        }
+
+        foreach (var rule in _rules.Except(below).OrderBy(r => Selection.IsPattern(r.Path)).ThenBy(r => r.Path, StringComparer.CurrentCultureIgnoreCase))
+            Add(ListLinks.IsShared(rule) ? 2 : rule.Kind == RuleKind.Include ? 0 : 1, rule, _pathsOnly ? rule.Path : $"{L.Text("Rule" + rule.Kind)}: {rule.Path}", rule);
+        if (_links is not null)
+        {
+            var used = _links.Shared(_library!.Items, _rules);
+            foreach (var (list, rule) in _links.Patterns(_library.Items))
+            {
+                if (used.Contains(rule)) Add(2, rule, $"{L.Text("RuleExclude")} ({list.Name}): {rule.Path}", new Linked(list, rule, Off: false));
+                else if (_links.IsOff(rule.Path)) lines.Add((2, $"{L.Text("RuleOff", list.Name)}: {rule.Path}", new Linked(list, rule, Off: true)));
+            }
+        }
+
+        var shown = lines.Where(l => l.Text.Contains(filter, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        var items = new List<ListBoxItem>();
+        string[] headers = ["GroupSources", "GroupExcludedPaths", "GroupPatterns"];
+        for (int group = 0; group < 3; group++)
+        {
+            var members = shown.Where(l => _pathsOnly || l.Group == group).ToList();
+            if (members.Count == 0) continue;
+            if (!_pathsOnly) items.Add(new ListBoxItem { Content = new TextBlock { Text = L.Text(headers[group]), FontWeight = FontWeights.SemiBold }, IsEnabled = false });
+            items.AddRange(members.Select(l => new ListBoxItem { Content = l.Text, Tag = l.Tag }));
+            if (_pathsOnly) break;
+        }
+        List.ItemsSource = items;
+        Count.Text = filter.Length == 0 ? L.Text("EntryCount", lines.Count) : L.Text("EntryCountFiltered", shown.Count, lines.Count);
         ExportButton.IsEnabled = _rules.Count > 0;
         CondenseButton.IsEnabled = !_pathsOnly && Selection.Condense(_rules, IsTemplate) is var (_, found, unused) && found.Count + unused.Count > 0;
         OnSelected(this, null);
@@ -56,12 +111,13 @@ public partial class RuleList : UserControl
 
     private void OnFilter(object sender, TextChangedEventArgs e) => Show();
 
-    private List<SelectionRule> Selected => List.SelectedItems.Cast<ListBoxItem>().Select(i => (SelectionRule)i.Tag).ToList();
+    private List<SelectionRule> Selected => List.SelectedItems.Cast<ListBoxItem>().Select(i => i.Tag).OfType<SelectionRule>().ToList();
+    private List<Linked> SelectedLinked => List.SelectedItems.Cast<ListBoxItem>().Select(i => i.Tag).OfType<Linked>().ToList();
 
     private void OnSelected(object sender, SelectionChangedEventArgs? e)
     {
-        EditButton.IsEnabled = List.SelectedItems.Count == 1;
-        DeleteButton.IsEnabled = List.SelectedItems.Count > 0;
+        EditButton.IsEnabled = List.SelectedItems.Count == 1 && Selected.Count == 1;
+        DeleteButton.IsEnabled = Selected.Count + SelectedLinked.Count > 0;
     }
 
     private void Done(bool added = false)
@@ -105,26 +161,62 @@ public partial class RuleList : UserControl
 
     private void OnEdit(object sender, RoutedEventArgs e)
     {
-        if (Selected is not [var rule]) return;
+        if (List.SelectedItems.Count != 1 || Selected is not [var rule]) return;
         var dialog = new RuleWindow(rule, _rules, _pathsOnly) { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() != true) return;
         _rules.Remove(rule);
+        // An edited exception stays one as long as a pattern is in its way.
+        foreach (var result in dialog.Result) result.Forced = rule.Forced && result.Kind == RuleKind.Include;
         _rules.AddRange(dialog.Result);
+        Selection.Settle(_rules, Shared());
         Done();
     }
 
+    private List<SelectionRule> Shared() => _links?.Shared(_library!.Items, _rules) ?? [];
+
+    // A switched off line comes back with Delete; a used one asks where it goes.
     private void OnDelete(object sender, RoutedEventArgs e)
     {
         var selected = Selected;
-        if (selected.Count == 0) return;
+        var linked = SelectedLinked;
+        if (selected.Count + linked.Count == 0) return;
         foreach (var rule in selected) _rules.Remove(rule);
+        foreach (var line in linked)
+        {
+            if (line.Off) _links!.Off.RemoveAll(p => p.Equals(line.Rule.Path, StringComparison.OrdinalIgnoreCase));
+            else LinkedPatterns.Remove(Window.GetWindow(this)!, _library!, _links!, line.Rule.Path);
+        }
+        Selection.Settle(_rules, Shared());
         Done();
+    }
+
+    private void FillListMenu()
+    {
+        ToList.Items.Clear();
+        var patterns = Selected.Where(ListLinks.IsShared).ToList();
+        ToList.IsEnabled = patterns.Count > 0 && _library is { Items.Count: > 0 };
+        if (!ToList.IsEnabled) return;
+        foreach (var list in _library!.Items.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            // As a text block, because a menu takes "_" in a plain text for an access key.
+            var item = new MenuItem { Header = new TextBlock { Text = list.Name } };
+            item.Click += (_, _) =>
+            {
+                Selection.Merge(list.Rules, patterns);
+                _library.Save();
+                // Linked, the job has it from the list from now on.
+                if (_links?.Linked.Contains(list.Id) == true) _rules.RemoveAll(patterns.Contains);
+                Done();
+            };
+            ToList.Items.Add(item);
+        }
     }
 
     private void OnCopy(object sender, RoutedEventArgs e)
     {
-        if (Selected.Count == 0) return;
-        try { Clipboard.SetText(string.Join(Environment.NewLine, Selected.Select(r => r.Path))); }
+        var paths = Selected.Concat(SelectedLinked.Select(l => l.Rule)).Select(r => r.Path).ToList();
+        if (paths.Count == 0) return;
+        try { Clipboard.SetText(string.Join(Environment.NewLine, paths)); }
         catch (ExternalException) { } // the clipboard is held by another program
     }
 

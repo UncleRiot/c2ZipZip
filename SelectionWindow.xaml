@@ -7,6 +7,7 @@
     <DockPanel Margin="12">
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
             <Button DockPanel.Dock="Left" Style="{StaticResource DialogButton}" Margin="0" Content="{local:Loc AddProfiles}" Click="OnAddProfiles" />
+            <Button DockPanel.Dock="Left" Style="{StaticResource DialogButton}" x:Name="LinkButton" Content="{local:Loc LinkLists}" Click="OnLink" />
             <Button DockPanel.Dock="Left" Style="{StaticResource DialogButton}" x:Name="SaveListButton" Content="{local:Loc SaveAsProfile}" Click="OnSaveProfile" />
             <Button DockPanel.Dock="Right" Style="{StaticResource DialogButton}" Content="{local:Loc Cancel}" IsCancel="True" />
             <Button DockPanel.Dock="Right" Style="{StaticResource DialogButton}" Content="{local:Loc Ok}" IsDefault="True" Click="OnOk" />
@@ -31,7 +32,7 @@
                         <TreeView.ItemTemplate>
                             <HierarchicalDataTemplate ItemsSource="{Binding Folders}">
                                 <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="Box" Style="{StaticResource StateBox}" Click="OnStateClick" AutomationProperties.AutomationId="StateBox" AutomationProperties.Name="{Binding Name}" />
+                                    <Button x:Name="Box" Style="{StaticResource StateBox}" Click="OnStateClick" ToolTip="{Binding Tip}" AutomationProperties.AutomationId="StateBox" AutomationProperties.Name="{Binding Name}" />
                                     <Image x:Name="Icon" Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,4,0" />
                                     <TextBlock Text="{Binding Name}" />
                                 </StackPanel>
@@ -44,25 +45,28 @@
                             </HierarchicalDataTemplate>
                         </TreeView.ItemTemplate>
                     </TreeView>
-                    <GridSplitter Grid.Column="1" Style="{StaticResource VerticalSplitter}" />
-                    <DataGrid x:Name="Items" local:ColumnLayout.Key="Items" Grid.Column="2" Style="{StaticResource Table}" PreviewKeyDown="OnItemsKey">
-                        <DataGrid.Columns>
-                            <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="280" SortMemberPath="Name">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Style="{StaticResource StateBox}" Click="OnStateClick" AutomationProperties.Name="{Binding Name}" />
-                                            <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,4,0" />
-                                            <TextBlock Text="{Binding Name}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="{local:Loc ColumnSize}" local:ColumnLayout.Id="ColumnSize" Width="80" Binding="{Binding Size}" SortMemberPath="Length" />
-                            <DataGridTextColumn Header="{local:Loc ColumnType}" local:ColumnLayout.Id="ColumnType" Width="70" Binding="{Binding Type}" />
-                            <DataGridTextColumn Header="{local:Loc ColumnModified}" local:ColumnLayout.Id="ColumnModified" Width="130" Binding="{Binding Modified}" SortMemberPath="Changed" />
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <GridSplitter local:ViewState.Key="SelectionSplit" Grid.Column="1" Style="{StaticResource VerticalSplitter}" />
+                    <DockPanel Grid.Column="2">
+                        <local:TableFilter DockPanel.Dock="Top" Table="{Binding ElementName=Items}" HorizontalAlignment="Left" />
+                        <DataGrid x:Name="Items" local:ColumnLayout.Key="Items" Style="{StaticResource Table}" PreviewKeyDown="OnItemsKey">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="{local:Loc ColumnName}" local:ColumnLayout.Id="ColumnName" Width="280" SortMemberPath="Name">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Style="{StaticResource StateBox}" Click="OnStateClick" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Name}" />
+                                                <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,4,0" />
+                                                <TextBlock Text="{Binding Name}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{local:Loc ColumnSize}" local:ColumnLayout.Id="ColumnSize" Width="80" Binding="{Binding Size}" SortMemberPath="Length" />
+                                <DataGridTextColumn Header="{local:Loc ColumnType}" local:ColumnLayout.Id="ColumnType" Width="70" Binding="{Binding Type}" />
+                                <DataGridTextColumn Header="{local:Loc ColumnModified}" local:ColumnLayout.Id="ColumnModified" Width="130" Binding="{Binding Modified}" SortMemberPath="Changed" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
                 </Grid>
             </TabItem>
             <TabItem x:Name="DetailsTab" Header="{local:Loc TabDetails}">

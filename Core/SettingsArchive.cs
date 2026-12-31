@@ -29,6 +29,42 @@ public static class SettingsArchive
         File.Move(temporary, file, overwrite: true);
     }
 
+    public const string AutoPrefix = "c2ZipZip-Auto_";
+    private const int AutoKept = 3;
+
+    // ANCHOR AUTO_BACKUP: a copy at the start of the app, at most one a day and only after changes; the last
+    // three are kept. Only before anything runs, so the catalogs are closed. Copies made by hand stay.
+    /// <returns>True if a copy was made.</returns>
+    public static bool AutoExport(AppFolders folders, DateTime now, string? root = null)
+    {
+        string settings = AppFolders.Resolve(folders.Settings, root), catalog = AppFolders.Resolve(folders.Catalog, root);
+        string target = AppFolders.Resolve(folders.SettingsBackup, root);
+        if (!File.Exists(Path.Combine(settings, "jobs.json"))) return false;
+        List<string> Copies() => Directory.Exists(target) ? Directory.GetFiles(target, AutoPrefix + "*.zip").Order(StringComparer.OrdinalIgnoreCase).ToList() : [];
+        if (Copies() is [.., var last])
+        {
+            if (Path.GetFileName(last).StartsWith($"{AutoPrefix}{now:yyyy-MM-dd}", StringComparison.OrdinalIgnoreCase)) return false;
+            // The window layout alone (settings.json) is no reason for a new copy.
+            var data = Directory.GetFiles(settings, "*.json").Where(f => !Path.GetFileName(f).Equals("settings.json", StringComparison.OrdinalIgnoreCase))
+                .Concat(Directory.Exists(catalog) ? Directory.GetFiles(catalog, "*.db") : []);
+            var made = File.GetLastWriteTimeUtc(last);
+            if (!data.Any(f => File.GetLastWriteTimeUtc(f) > made)) return false;
+        }
+        // A damaged file must not push a good copy out.
+        foreach (string file in Directory.GetFiles(settings, "*.json"))
+        {
+            try
+            {
+                using var stream = File.OpenRead(file);
+                System.Text.Json.JsonDocument.Parse(stream).Dispose();
+            }
+            catch (System.Text.Json.JsonException) { return false; }
+        }
+        Export(Path.Combine(target, $"{AutoPrefix}{now:yyyy-MM-dd_HH-mm-ss}.zip"), folders, root);
+        foreach (string old in Copies().SkipLast(AutoKept)) File.Delete(old);
+        return true;
+    }
+
     /// <summary>Only known names are taken from the archive.</summary>
     /// <exception cref="InvalidDataException">The file is not a settings backup of this app.</exception>
     public static void Import(string file, AppFolders folders, string? root = null)

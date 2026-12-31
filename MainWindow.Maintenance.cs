@@ -82,6 +82,7 @@ public partial class MainWindow
             // The current state is kept, so a wrong choice can be undone.
             SettingsArchive.Export(Path.Combine(folder, ArchiveName("ArchiveBeforeRestore")), _folders);
             ColumnLayout.Frozen = true;
+        _exit = true;
             SettingsArchive.Import(dialog.FileName, _folders);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)

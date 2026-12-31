@@ -6,7 +6,7 @@
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <DockPanel Margin="12">
         <Button DockPanel.Dock="Bottom" Style="{StaticResource DialogButton}" HorizontalAlignment="Right" Margin="0,12,0,0" Content="{local:Loc Close}" IsCancel="True" Click="OnClose" />
-        <TabControl>
+        <TabControl local:ViewState.Key="ActivityTab">
             <TabItem Header="{local:Loc JobActivity}">
                 <DockPanel>
                     <Border DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Margin="0,0,0,8">
@@ -31,6 +31,8 @@
                 </DockPanel>
             </TabItem>
             <TabItem Header="{local:Loc JobHistoryTab}">
+                <DockPanel>
+                <local:TableFilter DockPanel.Dock="Top" Table="{Binding ElementName=Runs}" HorizontalAlignment="Left" />
                 <DataGrid x:Name="Runs" local:ColumnLayout.Key="Runs" Style="{StaticResource Table}" RowStyle="{StaticResource StatusTableRow}" MouseDoubleClick="OnRunDoubleClick">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="{local:Loc ColumnStartTime}" local:ColumnLayout.Id="ColumnStartTime" Width="130" Binding="{Binding StartText}" />
@@ -50,6 +52,7 @@
                         <DataGridTextColumn Header="{local:Loc ColumnJobRate}" local:ColumnLayout.Id="ColumnJobRate" Width="110" Binding="{Binding Rate}" />
                     </DataGrid.Columns>
                 </DataGrid>
+                </DockPanel>
             </TabItem>
         </TabControl>
     </DockPanel>
